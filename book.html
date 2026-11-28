@@ -22,6 +22,7 @@
   body { margin: 0; background: var(--ui-bg); color: var(--ui-fg); font: 16px/1.4 var(--ui-font); }
   .bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; min-height: var(--ui-bar-h); padding: calc(6px + var(--ui-safe-t)) 12px 6px; background: var(--ui-bar); color: var(--ui-bar-fg); }
   .bar .t { flex: 1; min-width: 0; font-weight: 700; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #back { display:flex; gap:6px; align-items:center; }
   .bar a, .bar button { color: var(--ui-bar-fg); background: rgba(255,255,255,.08); border: 0; border-radius: 10px; min-height: 40px; padding: 0 12px; display: inline-flex; align-items: center; font: 600 14px/1 var(--ui-font); text-decoration: none; cursor: pointer; white-space: nowrap; }
   .wrap { max-width: 980px; margin: 0 auto; padding: 16px 16px calc(32px + var(--ui-safe-b)); }
   h1 { font-size: 24px; line-height: 1.25; margin: 4px 0 4px; }
@@ -51,7 +52,7 @@
 <script src="assets/book.js"></script>
 <script>
 /* Страница учебника для учеников: book.html — все главы, book.html?ch=4 — одна глава.
-   Показываются только заполненные рисунки; ссылок в общий каталог нет. */
+   Показываются только заполненные рисунки. «На главную» ведёт в каталог, «← Назад» — к списку глав. */
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -61,6 +62,11 @@
   const ALL = q.get('all') === '1';
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const plural = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c);
+  function addHome() {
+    if ($('bHome')) return;
+    const a = el('a', '', 'На главную'); a.href = './'; a.id = 'bHome'; a.title = 'Каталог структур';
+    $('back').appendChild(a);
+  }
 
   function partInfo(p) {
     if (!p) return '';
@@ -87,6 +93,7 @@
   function renderBook(book) {
     document.title = book.title + ' — 3D-рисунки';
     $('barTitle').textContent = book.title;
+    addHome();
     const m = $('main'); m.innerHTML = '';
     m.appendChild(el('div', 'kicker', 'Учебник'));
     m.appendChild(el('h1', '', book.title));
@@ -106,7 +113,8 @@
   function renderChapter(book, ch) {
     document.title = 'Глава ' + ch.n + ' — ' + book.title;
     $('barTitle').textContent = 'Глава ' + ch.n;
-    if (ALL) { const b = el('a', '', '← Все главы'); b.href = PVBook.bookHref(0); b.id = 'bBack'; $('back').appendChild(b); }
+    const back = el('a', '', '← Назад'); back.href = PVBook.bookHref(0); back.id = 'bBack'; back.title = 'Все главы'; $('back').appendChild(back);
+    addHome();
     const m = $('main'); m.innerHTML = '';
     m.appendChild(el('div', 'kicker', book.title + ' · глава ' + ch.n));
     m.appendChild(el('h1', '', ch.title));

@@ -124,6 +124,33 @@
   #taskText b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ui-muted); margin-bottom: 4px; }
   #taskGate { max-width: 440px; }
   #taskGate p { white-space: pre-wrap; text-align: left; }
+
+  /* навигация и дерево учебника */
+  #bookNav { display: none; pointer-events: auto; gap: 6px; flex: none; }
+  html.bookfig #bookNav { display: flex; }
+  html.bookfig #bHome { display: none !important; }
+  #bookNav a { text-decoration: none; background: var(--vbar); color: #fff; font: 600 12.5px/1 var(--ui-font); padding: 0 10px; min-height: 36px; border-radius: 18px; display: inline-flex; align-items: center; white-space: nowrap; }
+  html.bookfig #setTitleBtn { left: 12px; top: calc(98px + var(--st)); max-width: calc(100vw - 24px) !important; }
+  #bookTreeBar { display: none; position: fixed; left: 0; right: 0; bottom: calc(52px + var(--sb)); z-index: 6; padding: 0 8px 6px; pointer-events: none; }
+  html.bookfig #bookTreeBar { display: block; }
+  #bBookTree { pointer-events: auto; width: 100%; min-height: 40px; border: 0; border-radius: 12px; background: rgba(22,30,50,.72); color: #fff; font: 600 13.5px/1.2 var(--ui-font); cursor: pointer; padding: 8px 12px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  #bBookTree.on { background: #fff; color: #1d2433; }
+  #sheetBook { z-index: 20; max-height: 78vh; }
+  #sheetBook .booktree { font-size: 15px; padding-bottom: 8px; }
+  #sheetBook .booktree details { margin: 0 0 4px; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--ui-surface-2); }
+  #sheetBook .booktree details details { margin: 4px 8px; background: var(--ui-surface); }
+  #sheetBook .booktree summary { cursor: pointer; list-style: none; padding: 10px 12px; font-weight: 600; line-height: 1.3; }
+  #sheetBook .booktree summary::-webkit-details-marker { display: none; }
+  #sheetBook .booktree summary::before { content: '▸'; display: inline-block; width: 1.1em; color: var(--ui-muted); }
+  #sheetBook .booktree details[open] > summary::before { content: '▾'; }
+  #sheetBook .booktree .bsec > summary { font-weight: 600; font-size: 13.5px; color: var(--ui-muted); text-transform: none; letter-spacing: 0; }
+  #sheetBook .bfigs { display: flex; flex-direction: column; padding: 0 8px 8px; gap: 4px; }
+  #sheetBook .bfigs a { display: block; text-decoration: none; color: inherit; padding: 10px 12px; border-radius: 10px; min-height: 44px; }
+  #sheetBook .bfigs a.cur { background: var(--ui-acc-soft); color: var(--ui-acc); font-weight: 700; }
+  html.bookfig #toast { bottom: calc(128px + var(--sb)); }
+  html.bookfig.setopen #bookTreeBar { bottom: var(--seth, 0px); z-index: 13; }
+  html.bookfig.setopen #toast { bottom: calc(var(--seth, 0px) + 56px); }
+
   /* круглая кнопка «← Каталог» поверх молекулы */
   a.round { text-decoration: none; pointer-events: auto; }
 </style>
@@ -144,6 +171,10 @@
 
 <div id="topbar">
   <a class="round" href="./" id="bHome" aria-label="← Каталог" title="← Каталог">←</a>
+  <div id="bookNav">
+    <a href="#" id="bBackFig">← Назад</a>
+    <a href="./" id="bMain">На главную</a>
+  </div>
   <div id="title">Загрузка…</div>
   <button type="button" id="setTitleBtn" class="hidden" aria-label="Выбор структуры"></button>
   <button class="round" id="bInfo" aria-label="Информация" title="Информация">i</button>
@@ -163,8 +194,17 @@
   <button id="bSecs" type="button" aria-label="Разделы"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Разделы</button>
   <button id="bFull"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Экран</button>
 </nav>
+<div id="bookTreeBar">
+  <button type="button" id="bBookTree">Учебник „Супрамолекулярная химия“</button>
+</div>
 
 <div id="backdrop"></div>
+
+<section class="sheet" id="sheetBook" aria-label="Учебник">
+  <div class="grab"></div>
+  <h3 id="bookTreeTitle">Учебник</h3>
+  <div id="bookTree" class="booktree"></div>
+</section>
 
 <section class="sheet" id="sheetStyle" aria-label="Вид">
   <div class="grab"></div>
@@ -314,7 +354,33 @@
   const QS = new URLSearchParams(location.search);
   const NAV = QS.get('nav') === '1';
   const BACK = window.PVBook ? PVBook.safeBack(QS.get('bk')) : '';
+  function isBookFig() { return !!(o.src && o.src.fig) || !!(SET && SET.figure); }
+  function setupBookNav(fig) {
+    fig = fig || (SET && SET.figure) || (o.src && o.src.fig && window.PVBook && PVBook.figMeta(o.src.fig)) || null;
+    if (!fig && !(o.src && o.src.fig)) return;
+    document.documentElement.classList.add('bookfig');
+    const backHref = window.PVBook ? PVBook.studentBack(fig, new URLSearchParams(location.search).get('bk')) : (BACK || 'book.html');
+    if ($('bBackFig')) { $('bBackFig').href = backHref; $('bBackFig').title = 'К списку рисунков главы'; }
+    if ($('bMain')) $('bMain').href = './';
+    if ($('bHome')) $('bHome').classList.add('hidden');
+    if ($('lCatalog')) { $('lCatalog').href = './'; $('lCatalog').textContent = 'На главную'; }
+    if ($('bSecs')) $('bSecs').remove();
+    document.body.dataset.locked = '1';
+    const btn = $('bBookTree');
+    if (btn && window.PVBook) {
+      PVBook.loadBook().then(book => {
+        const name = book.title || 'Супрамолекулярная химия';
+        btn.textContent = 'Учебник „' + name + '“';
+        if ($('bookTreeTitle')) $('bookTreeTitle').textContent = 'Учебник «' + name + '»';
+        const cur = (SET && SET.figure && SET.figure.id) || (o.src && o.src.fig) || '';
+        PVBook.renderTree($('bookTree'), book, cur);
+        const curA = $('bookTree') && $('bookTree').querySelector('a.cur');
+        if (curA) curA.scrollIntoView({ block: 'nearest' });
+      }).catch(() => {});
+    }
+  }
   function lockNav() {
+    if (isBookFig()) { setupBookNav(); return; }
     if (NAV) return;
     if (BACK) { $('bHome').href = BACK; $('bHome').title = '← К рисункам главы'; $('bHome').setAttribute('aria-label', '← К рисункам главы'); $('lCatalog').href = BACK; $('lCatalog').textContent = 'Все рисунки главы'; }
     else { $('bHome').remove(); $('lCatalogRow').remove(); }
@@ -324,8 +390,18 @@
 
   function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms || 2200); }
   function openSheet(id) { closeSheets(); setMenu(false); $(id).classList.add('open'); $('backdrop').classList.add('show'); }
-  function closeSheets() { document.querySelectorAll('.sheet.open:not(#sheetSet)').forEach(s => s.classList.remove('open')); $('backdrop').classList.remove('show'); }
+  function closeSheets() { document.querySelectorAll('.sheet.open:not(#sheetSet)').forEach(s => s.classList.remove('open')); $('backdrop').classList.remove('show'); if ($('bBookTree')) $('bBookTree').classList.remove('on'); }
   $('backdrop').onclick = closeSheets;
+  if ($('bBookTree')) $('bBookTree').onclick = () => {
+    const open = $('sheetBook').classList.contains('open');
+    if (open) closeSheets();
+    else {
+      openSheet('sheetBook');
+      $('bBookTree').classList.add('on');
+      const curA = $('bookTree') && $('bookTree').querySelector('a.cur');
+      if (curA) curA.scrollIntoView({ block: 'center' });
+    }
+  };
   // свайп вниз закрывает шторку
   document.querySelectorAll('.sheet').forEach(s => { let y0 = null; s.addEventListener('touchstart', e => { y0 = s.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true }); s.addEventListener('touchend', e => { if (y0 != null && e.changedTouches[0].clientY - y0 > 70) { if (s.id === 'sheetSet') setMenu(false); else closeSheets(); } y0 = null; }, { passive: true }); });
 
@@ -436,9 +512,16 @@
       a.textContent = 'Открыть карточку источника'; a.style.marginTop = '12px';
       box.appendChild(document.createElement('p')).appendChild(a);
     }
-    const p = document.createElement('p');
-    const back = document.createElement('a'); back.className = 'btn sec'; back.href = BACK || './'; back.textContent = BACK ? 'К рисункам главы' : 'Открыть список структур';
-    if (NAV || BACK) { p.appendChild(back); box.appendChild(p); }
+    const p = document.createElement('p'); p.style.display = 'flex'; p.style.gap = '8px'; p.style.flexWrap = 'wrap'; p.style.justifyContent = 'center'; p.style.marginTop = '12px';
+    if (isBookFig()) {
+      const fig = (SET && SET.figure) || (o.src && o.src.fig && window.PVBook && PVBook.figMeta(o.src.fig));
+      const back = document.createElement('a'); back.className = 'btn sec'; back.href = window.PVBook ? PVBook.studentBack(fig, new URLSearchParams(location.search).get('bk')) : (BACK || 'book.html'); back.textContent = '← Назад';
+      const home = document.createElement('a'); home.className = 'btn'; home.href = './'; home.textContent = 'На главную';
+      p.append(back, home); box.appendChild(p);
+    } else if (NAV || BACK) {
+      const back = document.createElement('a'); back.className = 'btn sec'; back.href = BACK || './'; back.textContent = BACK ? 'К рисункам главы' : 'Открыть список структур';
+      p.appendChild(back); box.appendChild(p);
+    }
     $('overlay').innerHTML = ''; $('overlay').appendChild(box); $('overlay').classList.remove('hide');
   }
   async function start() {
@@ -597,6 +680,7 @@
     try {
       if (o.src.fig && !o.src.def) o.src.def = await PVBook.figureDef(o.src.fig);
       SET = await PVSet.loadDef(o.src);
+      if (SET.figure) setupBookNav(SET.figure);
       if (SET.task) {
         // ответ открывается только кнопкой: «part» из ссылки не действует
         o.pick = String(o.pick || '').split(',').filter(x => x && !/^part[:=]/.test(x)).join(',');

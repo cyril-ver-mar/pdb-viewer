@@ -161,5 +161,56 @@
     };
   }
 
-  window.PVBook = { BOOK_PATH, SECTIONS, CHAPTERS, loadBook, filled, partFilled, isTask, visibleToStudents, findSlot, figHref, bookHref, safeBack, countItems, figureDef, newSlot, nextSeq, emptyBook };
+
+  function figMeta(id) {
+    const m = String(id || '').match(/^(\d+)([mt])(\d+)$/);
+    return m ? { id: String(id), chapter: +m[1], sec: m[2], n: +m[3] } : null;
+  }
+  function studentBack(fig, bk) {
+    const s = safeBack(bk);
+    if (s) return s;
+    if (fig && fig.chapter) return bookHref(fig.chapter, fig.sec === 't' ? 't' : '');
+    return 'book.html';
+  }
+  function renderTree(box, book, curId) {
+    if (!box) return;
+    box.innerHTML = '';
+    const cur = curId ? findSlot(book, curId) : null;
+    const curCh = cur && cur.chapter.n, curSec = cur && cur.sec;
+    for (const ch of book.chapters || []) {
+      const mats = (ch.materials || []).filter(visibleToStudents);
+      const tasks = (ch.tasks || []).filter(visibleToStudents);
+      if (!mats.length && !tasks.length) continue;
+      const det = document.createElement('details');
+      det.className = 'bch';
+      det.open = curCh === ch.n;
+      const sum = document.createElement('summary');
+      sum.textContent = 'Глава ' + ch.n + '. ' + (ch.title || '');
+      det.appendChild(sum);
+      for (const [sec, name, list] of [['m', SECTIONS.m.name, mats], ['t', SECTIONS.t.name, tasks]]) {
+        if (!list.length) continue;
+        const d2 = document.createElement('details');
+        d2.className = 'bsec';
+        d2.open = curCh === ch.n && curSec === sec;
+        const s2 = document.createElement('summary');
+        s2.textContent = name + ' · ' + list.length;
+        d2.appendChild(s2);
+        const ul = document.createElement('div');
+        ul.className = 'bfigs';
+        for (const slot of list) {
+          const a = document.createElement('a');
+          a.href = figHref(slot.id, 'ch=' + ch.n + (sec === 't' ? '&tab=t' : ''));
+          a.dataset.id = slot.id;
+          a.textContent = slot.title || slot.id;
+          if (slot.id === curId) { a.className = 'cur'; a.setAttribute('aria-current', 'page'); }
+          ul.appendChild(a);
+        }
+        d2.appendChild(ul);
+        det.appendChild(d2);
+      }
+      box.appendChild(det);
+    }
+  }
+
+  window.PVBook = { BOOK_PATH, SECTIONS, CHAPTERS, loadBook, filled, partFilled, isTask, visibleToStudents, findSlot, figHref, bookHref, safeBack, countItems, figureDef, newSlot, nextSeq, emptyBook, figMeta, studentBack, renderTree };
 })();
