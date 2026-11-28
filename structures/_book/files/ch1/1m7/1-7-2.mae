@@ -1,0 +1,196 @@
+{ 
+ s_m_m2io_version
+ :::
+ 2.0.0 
+} 
+
+f_m_ct { 
+ s_m_title
+ i_m_stars
+ s_m_entry_id
+ s_m_entry_name
+ i_f3d_flags
+ r_f3d_energy
+ i_m_Molecular_charge
+ i_m_Spin_multiplicity
+ s_j_Task
+ s_j_Jaguar_input_file
+ s_j_Jaguar_restart_input_file
+ s_j_Jaguar_restart_mae_file
+ s_j_Jaguar_output_file
+ s_j_Jaguar_log_file
+ s_j_Jaguar_mae_file
+ s_j_QM_Method
+ s_j_QM_Basis
+ i_j_Number_of_canonical_orbitals
+ i_j_Geometry_convergence_category
+ r_j_Gas_Phase_Energy
+ r_j_HOMO
+ r_j_LUMO
+ r_j_ESP_min,_kcal/mol
+ r_j_ESP_max,_kcal/mol
+ r_j_ESP_mean,_kcal/mol
+ r_j_ESP_pos_mean,_kcal/mol
+ r_j_ESP_neg_mean,_kcal/mol
+ r_j_ESP_pos_variance,_(kcal/mol)**2
+ r_j_ESP_neg_variance,_(kcal/mol)**2
+ r_j_ESP_total_variance,_(kcal/mol)**2
+ r_j_ESP_balance
+ r_j_ESP_local_polarity,_kcal/mol
+ s_j_jname
+ s_m_Source_Path
+ s_m_Source_File
+ i_m_Source_File_Index
+ i_m_ct_format
+ :::
+ 1-7-2 
+  0
+  7 
+  "entry Structure2" 
+  0
+  0
+  0
+  1
+  Optimization 
+  D:\Data\Workspace\Maestro\Alex_acetone2x_face_to_back\Structure1_1_6-31Gss_1_1_B3LYP_1_1_1_isomer1.in 
+  D:\Data\Workspace\Maestro\Alex_acetone2x_face_to_back\Structure1_1_6-31Gss_1_1_B3LYP_1_1_1_isomer1.01.in 
+  D:\Data\Workspace\Maestro\Alex_acetone2x_face_to_back\Structure1_1_6-31Gss_1_1_B3LYP_1_1_1_isomer1.01.mae 
+  D:\Data\Workspace\Maestro\Alex_acetone2x_face_to_back\Structure1_1_6-31Gss_1_1_B3LYP_1_1_1_isomer1.out 
+  D:\Data\Workspace\Maestro\Alex_acetone2x_face_to_back\Structure1_1_6-31Gss_1_1_B3LYP_1_1_1_isomer1.log 
+  D:\Data\Workspace\Maestro\Alex_acetone2x_face_to_back\Structure1_1_6-31Gss_1_1_B3LYP_1_1_1_isomer1.mae 
+  DFT(b3lyp) 
+  6-31g** 
+  90
+  0
+  -193.164227912214
+  -0.243943542686319
+  -0.0109320358706648
+  -36.5380503646664
+  18.4331075516689
+  1.99004638090229
+  10.4134622106322
+  -21.2797431781652
+  22.9166956481413
+  135.863321409713
+  158.780017057854
+  0.123498742621226
+  12.4103165455355
+  Structure1_1_6-31Gss_1_1_B3LYP_1_1_1_isomer1 
+  D:\Data\Workspace\Maestro\Alex_acetone2x_face_to_back 
+  Alex_acetone2x_face_to_back_canonical.mae 
+  1
+  2
+ m_depend[26] { 
+  # First column is dependency index #
+  i_m_depend_dependency
+  s_m_depend_property
+  :::
+  1 20 i_m_Molecular_charge 
+  2 20 i_m_Spin_multiplicity 
+  3 20 s_j_Task 
+  4 20 s_j_Jaguar_input_file 
+  5 20 s_j_Jaguar_restart_input_file 
+  6 20 s_j_Jaguar_restart_mae_file 
+  7 20 s_j_Jaguar_output_file 
+  8 20 s_j_Jaguar_log_file 
+  9 20 s_j_Jaguar_mae_file 
+  10 20 s_j_QM_Method 
+  11 20 s_j_QM_Basis 
+  12 20 i_j_Number_of_canonical_orbitals 
+  13 20 i_j_Geometry_convergence_category 
+  14 20 r_j_Gas_Phase_Energy 
+  15 20 r_j_HOMO 
+  16 20 r_j_LUMO 
+  17 20 r_j_ESP_min,_kcal/mol 
+  18 20 r_j_ESP_max,_kcal/mol 
+  19 20 r_j_ESP_mean,_kcal/mol 
+  20 20 r_j_ESP_pos_mean,_kcal/mol 
+  21 20 r_j_ESP_neg_mean,_kcal/mol 
+  22 20 r_j_ESP_pos_variance,_(kcal/mol)**2 
+  23 20 r_j_ESP_neg_variance,_(kcal/mol)**2 
+  24 20 r_j_ESP_total_variance,_(kcal/mol)**2 
+  25 20 r_j_ESP_balance 
+  26 20 r_j_ESP_local_polarity,_kcal/mol 
+  :::
+ } 
+ m_atom[20] { 
+  # First column is atom index #
+  i_m_mmod_type
+  r_m_x_coord
+  r_m_y_coord
+  r_m_z_coord
+  i_m_residue_number
+  i_m_color
+  r_m_charge1
+  r_m_charge2
+  i_m_atomic_number
+  i_m_representation
+  s_m_color_rgb
+  s_m_atom_name
+  s_m_label_format
+  i_m_label_color
+  s_m_label_user_text
+  r_j_EPN
+  r_j_ESP_Charges
+  r_j_Max_surface_ESP
+  r_j_Min_surface_ESP
+  r_j_Stockholder_Charges
+  i_m_atom_chirality
+  i_m_bond_stereo
+  i_m_minimize_atom_index
+  i_m_minimize_constraint
+  :::
+  1 15 3.878901 -0.443095 -0.797383 900 81 -0.49004 -0.49004 8 3 FF8787  O1  ""  2 ""  -22.3327010198471 -0.490036441038722 -2.19328159504088 -36.5380503646664 -0.254587558047482 0 10 5 1
+  2 2 3.237960 0.451757 -1.313832 900 43 0.68043 0.68043 6 3 5757FF  C2  ""  2 ""  -14.6526942945305 0.68042665669622 14.7644830120107 -2.36277742744973 0.174472544736074 0 10 6 2
+  3 3 1.740619 0.590201 -1.093970 900 82 -0.46338 -0.46338 6 3 FF8F8F  C3  ""  82 ""  -14.735516029107 -0.463379640226538 0 0 -0.0865111200152246 0 10 7 3
+  4 3 3.894008 1.488777 -2.210232 900 82 -0.46368 -0.46368 6 3 FF8F8F  C4  ""  2 ""  -14.7356348645951 -0.463683656109588 0 0 -0.0864812892929864 0 10 8 3
+  5 41 1.506450 1.565653 -0.651948 900 60 0.12154 0.12154 1 3 DFDFFF  H5  ""  2 ""  -1.09814127334153 0.121535499266863 18.3834138377606 3.58057935113845 0.0416308330927642 0 10 15 3
+  6 41 1.206384 0.538608 -2.049883 900 60 0.12162 0.12162 1 3 DFDFFF  H6  ""  60 ""  -1.09810724981964 0.121624178068821 18.3034534976728 3.60630192399686 0.0416883105699312 0 10 16 3
+  7 41 1.389961 -0.205061 -0.434984 900 60 0.12507 0.12507 1 3 DFDFFF  H7  ""  60 ""  -1.11264192661759 0.125071350486721 9.89440019560434 -24.3936321735145 0.0432379279225249 0 10 17 3
+  8 41 3.747084 2.495267 -1.801157 900 60 0.12184 0.12184 1 3 DFDFFF  H8  ""  60 ""  -1.09803994856066 0.121840103080992 18.4331075516689 2.65302623506743 0.0417706029770311 0 10 18 3
+  9 41 4.961211 1.280282 -2.295463 900 60 0.12514 0.12514 1 3 DFDFFF  H9  ""  60 ""  -1.11264341064401 0.125142505157661 9.87288672164876 -25.013973804377 0.043251533891507 0 10 19 3
+  10 41 3.435908 1.481277 -3.206108 900 60 0.12146 0.12146 1 3 DFDFFF  H10  ""  60 ""  -1.09822610584518 0.121459444617568 18.4069326121193 3.68486675334776 0.0415663013124218 0 10 20 3
+  11 2 4.639268 0.017511 1.001675 900 43 0.67974 0.67974 6 3 5757FF  C1  ""  2 ""  -14.6528647070269 0.679744010666038 15.324110045211 -2.18804975208381 0.174218384606482 0 10 1 1
+  12 15 3.973971 0.861961 0.433669 900 81 -0.48967 -0.48967 8 3 FF8787  O2  ""  2 ""  -22.3323061399638 -0.489672153195158 -1.82054328290816 -36.4809307854698 -0.254357298193967 0 10 2 2
+  13 3 6.144023 -0.074712 0.810797 900 82 -0.46314 -0.46314 6 3 FF8F8F  C3  "%ST%CY %FC"  82 ""  -14.7355802046705 -0.463141321090926 0 0 -0.086544791284519 0 10 3 2
+  14 3 4.008448 -0.998501 1.939190 900 82 -0.46333 -0.46333 6 3 FF8F8F  C4  "%ST%CY %FC"  82 ""  -14.7356979138804 -0.463332463739893 0 0 -0.0865187254343302 0 10 4 2
+  15 41 6.412053 -1.042580 0.370703 900 60 0.12262 0.12262 1 3 DFDFFF  H5  "%ST%CY %FC"  60 ""  -1.09770219900387 0.122620869038691 18.2741425253098 2.48465465163387 0.0422439302212452 0 10 9 3
+  16 41 6.482965 0.728853 0.155780 900 60 0.12507 0.12507 1 3 DFDFFF  H6  "%ST%CY %FC"  60 ""  -1.11260260282096 0.125066704812876 9.88609701195381 -25.0205944967495 0.0432723712548721 0 10 10 3
+  17 41 6.661168 -0.010790 1.775062 900 60 0.12046 0.12046 1 3 DFDFFF  H7  "%ST%CY %FC"  60 ""  -1.09861551708425 0.120459116208318 18.3436954022914 3.61368280749948 0.0410918399434406 0 10 11 3
+  18 41 4.247121 -2.020107 1.621673 900 60 0.12039 0.12039 1 3 DFDFFF  H8  "%ST%CY %FC"  60 ""  -1.09868295998348 0.120394094611242 18.4370301662224 3.73987637576488 0.0410494601913389 0 10 12 3
+  19 41 4.411031 -0.879363 2.952132 900 60 0.12273 0.12273 1 3 DFDFFF  H9  "%ST%CY %FC"  60 ""  -1.09766696562971 0.122734647109793 18.3617410730729 1.57167497499403 0.042285557462802 0 10 13 3
+  20 41 2.926574 -0.861460 1.958538 900 60 0.12513 0.12513 1 3 DFDFFF  H10  "%ST%CY %FC"  60 ""  -1.11259914831403 0.12512649557902 9.85406629306136 -24.565419991975 0.0432910967924292 0 10 14 3
+  :::
+ } 
+ m_bond[20] { 
+  # First column is bond index #
+  i_m_from
+  i_m_to
+  i_m_order
+  i_m_from_rep
+  i_m_to_rep
+  :::
+  1 1 2 2 3 3
+  2 1 11 0 3 3
+  3 2 3 1 3 3
+  4 2 4 1 3 3
+  5 2 12 0 3 3
+  6 3 5 1 3 3
+  7 3 6 1 3 3
+  8 3 7 1 3 3
+  9 4 8 1 3 3
+  10 4 9 1 3 3
+  11 4 10 1 3 3
+  12 11 12 2 3 3
+  13 11 13 1 3 3
+  14 11 14 1 3 3
+  15 13 15 1 3 3
+  16 13 16 1 3 3
+  17 13 17 1 3 3
+  18 14 18 1 3 3
+  19 14 19 1 3 3
+  20 14 20 1 3 3
+  :::
+ } 
+} 
+

@@ -37,6 +37,13 @@
   function numOf(id) { const m = /(\d+)\D*$/.exec(id); return m ? +m[1] : 1e9; }
   function subOf(it) { const m = /#.*\bsub=([\d.]+)/.exec(it.s || ''); return m ? parseFloat(m[1]) : null; }
 
+  // Заголовок структуры из Maestro: ученикам показываем смысл («K⁺», «трубки»), но не голый номер («70», «5-11-2», «Рис. 4.27»).
+  function usefulTitle(t) {
+    const s = String(t || '').trim();
+    if (!s) return false;
+    const rest = s.replace(/^(рис\.?|fig\.?|figure|схема)\s*/i, '').replace(/[.\-_ ,]/g, '');
+    return !/^\d+$/.test(rest);
+  }
   /* entries: [{ name, path?, cts: [{ title }] }]  (cts — структуры в файле; для не-.mae — одна)
      opts: { dryRun } → { report: [...], changed: bool } */
   function place(book, entries, opts) {
@@ -68,7 +75,7 @@
       const made = cts.map((ct, k) => {
         const n = cts.length > 1 ? (subLabel ? subLabel + '.' : '') + (k + 1) : subLabel;
         const it = { t: n ? 'Часть ' + n : (ct.title || 'Структура'), s: 'pdb:' + path + (cts.length > 1 ? '#ct=' + (k + 1) : '') };
-        if (ct.title && /[^\d\s.,]/.test(ct.title)) it.desc = ct.title; // «70» и подобные номера Maestro ученикам не показываем
+        if (usefulTitle(ct.title)) it.desc = ct.title;
         it._ord = (p.sub != null ? p.sub : 0) + (cts.length > 1 ? (k + 1) / 1000 : 0);
         return it;
       });

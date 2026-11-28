@@ -16,13 +16,27 @@
      "id": "1m2",
      "title": "Рис. 1.2",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch1/1m2/1-2-1.mae"
+      },
+      {
+       "t": "Часть 2",
+       "s": "pdb:structures/_book/files/ch1/1m2/1-2-2.mae"
+      }
+     ]
     },
     {
      "id": "1m3",
      "title": "Рис. 1.3",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch1/1m3/1-3-1.mae"
+      }
+     ]
     },
     {
      "id": "1m4",
@@ -46,7 +60,16 @@
      "id": "1m7",
      "title": "Рис. 1.7",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch1/1m7/1-7-1.mae"
+      },
+      {
+       "t": "Часть 2",
+       "s": "pdb:structures/_book/files/ch1/1m7/1-7-2.mae"
+      }
+     ]
     },
     {
      "id": "1m8",
@@ -58,7 +81,20 @@
      "id": "1m9",
      "title": "Рис. 1.9",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 2",
+       "s": "pdb:structures/_book/files/ch1/1m9/1-9-2.mae"
+      },
+      {
+       "t": "Часть 4",
+       "s": "pdb:structures/_book/files/ch1/1m9/1-9-4.mae"
+      },
+      {
+       "t": "Часть 5",
+       "s": "pdb:structures/_book/files/ch1/1m9/1-9-5.mae"
+      }
+     ]
     },
     {
      "id": "1m10",
@@ -440,7 +476,20 @@
      "id": "3m5",
      "title": "Рис. 3.5",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch3/3m5/3-5-1.mae"
+      },
+      {
+       "t": "Часть 2",
+       "s": "pdb:structures/_book/files/ch3/3m5/3-5-2.mae"
+      },
+      {
+       "t": "Часть 3",
+       "s": "pdb:structures/_book/files/ch3/3m5/3-5-3.mae"
+      }
+     ]
     },
     {
      "id": "3m6",
@@ -458,19 +507,38 @@
      "id": "3m8",
      "title": "Рис. 3.8",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch3/3m8/3-8-1.mae"
+      },
+      {
+       "t": "Часть 4",
+       "s": "pdb:structures/_book/files/ch3/3m8/3-8-4.mae"
+      }
+     ]
     },
     {
      "id": "3m9",
      "title": "Рис. 3.9",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 2",
+       "s": "pdb:structures/_book/files/ch3/3m9/3-9-2.mae"
+      }
+     ]
     },
     {
      "id": "3m10",
      "title": "Рис. 3.10",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch3/3m10/3-10-1.mae"
+      }
+     ]
     },
     {
      "id": "3m11",
@@ -512,7 +580,20 @@
      "id": "3m17",
      "title": "Рис. 3.17",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch3/3m17/3-17-1.mae"
+      },
+      {
+       "t": "Часть 2",
+       "s": "pdb:structures/_book/files/ch3/3m17/3-17-2.mae"
+      },
+      {
+       "t": "Часть 3",
+       "s": "pdb:structures/_book/files/ch3/3m17/3-17-3.mae"
+      }
+     ]
     },
     {
      "id": "3m18",
@@ -524,7 +605,12 @@
      "id": "3m19",
      "title": "Рис. 3.19",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch3/3m19/3-19-1.mae"
+      }
+     ]
     },
     {
      "id": "3m20",
@@ -788,37 +874,115 @@
      "id": "4m22",
      "title": "Рис. 4.22",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 2",
+       "s": "pdb:structures/_book/files/ch4/4m22/4-22-2.mae"
+      },
+      {
+       "t": "Часть 3.1",
+       "s": "pdb:structures/_book/files/ch4/4m22/4-22-3.mae#ct=1"
+      },
+      {
+       "t": "Часть 3.2",
+       "s": "pdb:structures/_book/files/ch4/4m22/4-22-3.mae#ct=2"
+      },
+      {
+       "t": "Часть 4",
+       "s": "pdb:structures/_book/files/ch4/4m22/4-22-4.mae"
+      }
+     ]
     },
     {
      "id": "4m23",
      "title": "Рис. 4.23",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch4/4m23/4-23-1.mae"
+      },
+      {
+       "t": "Часть 2",
+       "s": "pdb:structures/_book/files/ch4/4m23/4-23-2.mae"
+      },
+      {
+       "t": "Часть 3",
+       "s": "pdb:structures/_book/files/ch4/4m23/4-23-3.mae"
+      }
+     ]
     },
     {
      "id": "4m24",
      "title": "Рис. 4.24",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch4/4m24/4-24-1.mae"
+      },
+      {
+       "t": "Часть 3",
+       "s": "pdb:structures/_book/files/ch4/4m24/4-24-3.mae"
+      }
+     ]
     },
     {
      "id": "4m25",
      "title": "Рис. 4.25",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch4/4m25/4-25-1.mae"
+      },
+      {
+       "t": "Часть 2",
+       "s": "pdb:structures/_book/files/ch4/4m25/4-25-2.mae"
+      },
+      {
+       "t": "Часть 3",
+       "s": "pdb:structures/_book/files/ch4/4m25/4-25-3.mae"
+      }
+     ]
     },
     {
      "id": "4m26",
      "title": "Рис. 4.26",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 2",
+       "s": "pdb:structures/_book/files/ch4/4m26/4-26-2.mae"
+      },
+      {
+       "t": "Часть 3",
+       "s": "pdb:structures/_book/files/ch4/4m26/4-26-3.mae"
+      },
+      {
+       "t": "Часть 4",
+       "s": "pdb:structures/_book/files/ch4/4m26/4-26-4.mae"
+      },
+      {
+       "t": "Часть 5.1",
+       "s": "pdb:structures/_book/files/ch4/4m26/4-26-5.mae#ct=1"
+      },
+      {
+       "t": "Часть 5.2",
+       "s": "pdb:structures/_book/files/ch4/4m26/4-26-5.mae#ct=2"
+      }
+     ]
     },
     {
      "id": "4m27",
      "title": "Рис. 4.27",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch4/4m27/4-27-1.mae"
+      }
+     ]
     },
     {
      "id": "4m28",
@@ -878,7 +1042,12 @@
      "id": "4m37",
      "title": "Рис. 4.37",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch4/4m37/4-37-1.mae"
+      }
+     ]
     },
     {
      "id": "4m38",
@@ -896,31 +1065,76 @@
      "id": "4m40",
      "title": "Рис. 4.40",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 4",
+       "s": "pdb:structures/_book/files/ch4/4m40/4-40-4.mae"
+      }
+     ]
     },
     {
      "id": "4m41",
      "title": "Рис. 4.41",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 3",
+       "s": "pdb:structures/_book/files/ch4/4m41/4-41-3.mae"
+      },
+      {
+       "t": "Часть 5",
+       "s": "pdb:structures/_book/files/ch4/4m41/4-41-5.mae"
+      }
+     ]
     },
     {
      "id": "4m42",
      "title": "Рис. 4.42",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch4/4m42/4-42-1.mae"
+      },
+      {
+       "t": "Часть 2",
+       "s": "pdb:structures/_book/files/ch4/4m42/4-42-2.mae"
+      }
+     ]
     },
     {
      "id": "4m43",
      "title": "Рис. 4.43",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch4/4m43/4-43-1.mae"
+      },
+      {
+       "t": "Часть 3",
+       "s": "pdb:structures/_book/files/ch4/4m43/4-43-3.mae"
+      },
+      {
+       "t": "Часть 4",
+       "s": "pdb:structures/_book/files/ch4/4m43/4-43-4.mae"
+      }
+     ]
     },
     {
      "id": "4m44",
      "title": "Рис. 4.44",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch4/4m44/4-44-1.mae"
+      },
+      {
+       "t": "Часть 2",
+       "s": "pdb:structures/_book/files/ch4/4m44/4-44-2.mae"
+      }
+     ]
     },
     {
      "id": "4m45",
@@ -1273,8 +1487,24 @@
      "caption": "",
      "items": [
       {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch5/5m11/5-11-1.mae"
+      },
+      {
        "t": "Часть 2",
        "s": "pdb:structures/_book/files/ch5/5m11/5-11-2.mae"
+      },
+      {
+       "t": "Часть 3",
+       "s": "pdb:structures/_book/files/ch5/5m11/5-11-3.mae"
+      },
+      {
+       "t": "Часть 4",
+       "s": "pdb:structures/_book/files/ch5/5m11/5-11-4.mae"
+      },
+      {
+       "t": "Часть 5",
+       "s": "pdb:structures/_book/files/ch5/5m11/5-11-5.mae"
       }
      ]
     },
@@ -1294,7 +1524,20 @@
      "id": "5m14",
      "title": "Рис. 5.14",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch5/5m14/5-14-1.mae"
+      },
+      {
+       "t": "Часть 2",
+       "s": "pdb:structures/_book/files/ch5/5m14/5-14-2.mae"
+      },
+      {
+       "t": "Часть 3",
+       "s": "pdb:structures/_book/files/ch5/5m14/5-14-3.mae"
+      }
+     ]
     },
     {
      "id": "5m15",
@@ -1304,6 +1547,10 @@
       {
        "t": "Часть 1",
        "s": "pdb:structures/_book/files/ch5/5m15/5-15-1.mae"
+      },
+      {
+       "t": "Часть 2",
+       "s": "pdb:structures/_book/files/ch5/5m15/5-15-2.mae"
       }
      ]
     },
@@ -1311,13 +1558,31 @@
      "id": "5m16",
      "title": "Рис. 5.16",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch5/5m16/5-16-1.mae"
+      },
+      {
+       "t": "Часть 2",
+       "s": "pdb:structures/_book/files/ch5/5m16/5-16-2.mae"
+      }
+     ]
     },
     {
      "id": "5m17",
      "title": "Рис. 5.17",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch5/5m17/5-17-1.mae"
+      },
+      {
+       "t": "Часть 2",
+       "s": "pdb:structures/_book/files/ch5/5m17/5-17-2.mae"
+      }
+     ]
     },
     {
      "id": "5m18",
@@ -1329,25 +1594,45 @@
      "id": "5m19",
      "title": "Рис. 5.19",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch5/5m19/5-19-1.mae"
+      }
+     ]
     },
     {
      "id": "5m20",
      "title": "Рис. 5.20",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch5/5m20/5-20-1.mae"
+      }
+     ]
     },
     {
      "id": "5m21",
      "title": "Рис. 5.21",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 4",
+       "s": "pdb:structures/_book/files/ch5/5m21/5-21-4.mae"
+      }
+     ]
     },
     {
      "id": "5m22",
      "title": "Рис. 5.22",
      "caption": "",
-     "items": []
+     "items": [
+      {
+       "t": "Часть 1",
+       "s": "pdb:structures/_book/files/ch5/5m22/5-22-1.mae"
+      }
+     ]
     },
     {
      "id": "5m23",

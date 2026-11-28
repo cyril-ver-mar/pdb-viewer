@@ -68,6 +68,8 @@ ok('имя «!4-3-2 ответ.mae» → ответ', P('!4-3-2 ответ.mae')
 ok('имя без номера → не подходит', P('crown.mae') === null && P('5.mae') === null && P('5.11.2.txt') === null);
 const bk = JSON.parse(fs.readFileSync(path.join(ROOT, 'structures/_book/book.json'), 'utf8'));
 const before4m2 = JSON.stringify(bk.chapters[3].materials[1]);
+// слоты, которые этот тест заполняет сам, сначала очищаем — в учебнике уже лежат настоящие файлы
+bk.chapters[4].materials.find(s => s.id === '5m11').items = [];
 const r = Place.place(bk, [
   { name: '5-11-2.mae', cts: [{ title: 'A' }] },
   { name: '5.11.1.mae', cts: [{ title: 'B1' }, { title: 'B2' }] },
@@ -87,6 +89,20 @@ ok('раскладка: неправильное имя → отчёт', !r.repo
 ok('раскладка: чужие рисунки не изменились', JSON.stringify(bk.chapters[3].materials[1]) === before4m2);
 const r2 = Place.place(bk, [{ name: '5-11-2.mae', cts: [{ title: 'A2' }] }]);
 ok('раскладка: тот же файл заменяет себя', f511.items.length === 3 && r2.report[0].replaced === 1 && f511.items[2].desc === 'A2');
+{
+  const b3 = JSON.parse(fs.readFileSync(path.join(ROOT, 'structures/_book/book.json'), 'utf8'));
+  Place.place(b3, [
+    { name: '3-10-1.mae', cts: [{ title: '3-10' }] },
+    { name: '5-97-1.mae', cts: [{ title: 'Рис. 5.97' }] },
+    { name: '5-98-1.mae', cts: [{ title: 'Рис 5-98-1 Cu' }] }
+  ]);
+  const i10 = b3.chapters[2].materials.find(s => s.id === '3m10').items[0];
+  const i97 = b3.chapters[4].materials.find(s => s.id === '5m97').items[0];
+  const i98 = b3.chapters[4].materials.find(s => s.id === '5m98').items[0];
+  ok('раскладка: «3-10» и «Рис. 5.97» не идут в описание, «Рис 5-98-1 Cu» идёт', !i10.desc && !i97.desc && i98.desc === 'Рис 5-98-1 Cu' && i10.t === 'Часть 1', JSON.stringify({ i10, i97, i98 }));
+}
+
+
 
 // номер из заголовка .mae
 const T = Place.parseTitle;
@@ -252,7 +268,7 @@ for (const dn of DEV) {
       pend: [...bookAdmin.pending.keys()]
     }));
     ok(`[${dn}] редактор: 3 файла разложены по именам`, rep.li.filter(x => x[0] === '1').length === 3, JSON.stringify(rep.li));
-    ok(`[${dn}] редактор: 5-15-1.mae → Рис. 5.15, 2 варианта (#ct) вместо прежней части 1`, rep.f515.length === 2 && rep.f515[0].startsWith('Часть 1.1=pdb:structures/_book/files/ch5/5m15/5-15-1.mae#ct=1'), JSON.stringify(rep.f515));
+    ok(`[${dn}] редактор: 5-15-1.mae → Рис. 5.15, 2 варианта (#ct) вместо прежней части 1 (часть 2 не тронута)`, rep.f515[0].startsWith('Часть 1.1=pdb:structures/_book/files/ch5/5m15/5-15-1.mae#ct=1') && rep.f515[1].startsWith('Часть 1.2=') && rep.f515.some(x => x.startsWith('Часть 2=pdb:structures/_book/files/ch5/5m15/5-15-2.mae')), JSON.stringify(rep.f515));
     ok(`[${dn}] редактор: задача 5.2 — условие 2 варианта, ответ 2`, JSON.stringify(rep.t52) === '[2,2]', JSON.stringify(rep.t52));
     if (SHOTS && dn === 'desk') { await p.evaluate(() => document.getElementById('bulkBox').scrollIntoView()); await p.waitForTimeout(300); await p.screenshot({ path: path.join(SHOTS, 'admin-bulk-upload-desk.png') }); }
     p.once('dialog', d => d.accept()); // «учебник на GitHub изменился» — поддельный API отдаёт другую версию

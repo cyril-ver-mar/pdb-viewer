@@ -102,10 +102,12 @@ async function run(kind, device, label) {
   const tHref = await p.$eval('#figs .card', a => a.getAttribute('href'));
   ok(`${label} ссылка задачи ведёт назад только в главу`, /bk=ch%3D4%26tab%3Dt$/.test(tHref), tHref);
   if (label === 'iphone') await shot(p, 'book-student-tasks-iphone.png');
-  // пустая глава
   await p.goto(BASE + 'book.html?ch=1', { waitUntil: 'load' });
   await p.waitForSelector('#figs');
-  ok(`${label} глава 1: пустые рисунки скрыты`, await p.locator('#figs .card').count() === 0 && await p.locator('#figs .empty').count() === 1);
+  const ch1 = book.chapters.find(c => c.n === 1);
+  const vis1 = ch1.materials.filter(s => (s.items || []).length || s.set).map(s => s.id);
+  const figs1 = await p.$$eval('#figs .card', els => els.map(a => a.dataset.id));
+  ok(`${label} глава 1: показаны только заполненные, пустые скрыты`, figs1.join() === vis1.join() && (vis1.length ? await p.locator('#figs .empty').count() === 0 : await p.locator('#figs .empty').count() === 1), figs1.join());
   await p.close();
 
   // 3. рисунок со списком структур по прямой ссылке
@@ -190,7 +192,7 @@ async function run(kind, device, label) {
   ok(`${label} каталог: в главе 4 «Материалы главы» и «Задачи и тесты»`, secs.join('|') === 'Материалы главы|Задачи и тесты', secs.join('|'));
   await openFolder('Материалы главы');
   const figCards = await p.$$eval('#cards a.card', els => els.map(a => a.getAttribute('href')));
-  ok(`${label} каталог: в материалах главы 4 только готовые рисунки 4m1, 4m2`, figCards.length === 2 && /4m1&nav=1$/.test(figCards[0]) && /4m2&nav=1$/.test(figCards[1]), figCards.join(' '));
+  ok(`${label} каталог: в материалах главы 4 только готовые рисунки`, (ids => figCards.length === ids.length && ids.every((id, i) => (figCards[i] || '').endsWith(id + '&nav=1')))(book.chapters.find(c => c.n === 4).materials.filter(s => (s.items || []).length || s.set).map(s => s.id)), figCards.join(' '));
   const crumbs = await p.$$eval('#crumbs button', els => els.map(b => b.textContent));
   ok(`${label} каталог: путь назад по папкам`, crumbs.length === 5, crumbs.join(' / '));
   if (label === 'iphone') await shot(p, 'catalog-book-iphone.png');
@@ -250,7 +252,7 @@ async function run(kind, device, label) {
     const tf = async (t) => { await p.locator('#catList button.folder', { hasText: t }).first().click(); await p.waitForTimeout(250); };
     await tf('Супрамолекулярная химия'); await tf('Учебник'); await tf('Глава 4.'); await tf('Материалы главы');
     const tItems = await p.$$eval('#catList .entry b', els => els.map(e => e.textContent));
-    ok(`${label} учитель: в каталоге учебник → глава 4 → готовые рисунки`, tItems.join('|') === 'Рис. 4.1|Рис. 4.2', tItems.join('|'));
+    ok(`${label} учитель: в каталоге учебник → глава 4 → готовые рисунки`, tItems.join('|') === book.chapters.find(c => c.n === 4).materials.filter(s => (s.items || []).length || s.set).map(s => s.title).join('|'), tItems.join('|'));
     await p.click('#catList .entry >> nth=0');
     await p.waitForFunction(() => /fig=4m1$/.test(document.getElementById('link').value), null, { timeout: 20000 });
     const tl = await p.inputValue('#link');
