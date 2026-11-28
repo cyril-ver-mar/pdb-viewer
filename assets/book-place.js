@@ -86,7 +86,7 @@
       const dir = 'pdb:' + path.replace(/[^/]*$/, '');
       const same = it => { const u = String(it.s || '').replace(/#.*$/, ''); return u === 'pdb:' + path || (p.sub != null && u.startsWith(dir) && Math.floor(ordOf(it)) === p.sub); };
       // переименованные в редакторе подписи сохраняются
-      for (const m of made) { const old = part.items.find(it => it.s === m.s) || (made.length === 1 ? part.items.filter(same).length === 1 && part.items.find(same) : null); if (old && old.t && !/^Часть [\d.]+$/.test(old.t)) m.t = old.t; if (old && old.p) m.p = old.p; if (old && old.lock) m.lock = old.lock; }
+      for (const m of made) { const old = part.items.find(it => it.s === m.s) || (made.length === 1 ? part.items.filter(same).length === 1 && part.items.find(same) : null); if (old && old.t && !/^Часть [\d.]+$/.test(old.t)) m.t = old.t; if (old && old.p) m.p = old.p; if (old && old.lock) m.lock = old.lock; if (old && old.note) m.note = old.note; }
       const keepOld = part.items.filter(it => !same(it));
       const replaced = part.items.length - keepOld.length;
       const all = keepOld.map(it => Object.assign(it, { _ord: it._ord != null ? it._ord : ordOf(it) })).concat(made);

@@ -151,6 +151,21 @@
   html.bookfig.setopen #bookTreeBar { bottom: var(--seth, 0px); z-index: 13; }
   html.bookfig.setopen #toast { bottom: calc(var(--seth, 0px) + 56px); }
 
+  #figCap { display: none; position: fixed; left: 10px; right: 10px; bottom: calc(100px + var(--sb)); z-index: 6; max-height: 28vh; overflow: auto; pointer-events: auto; background: rgba(255,255,255,.92); color: #1d2433; border-radius: 12px; padding: 8px 12px; font-size: 14.5px; line-height: 1.45; box-shadow: 0 4px 18px rgba(0,0,0,.18); -webkit-overflow-scrolling: touch; }
+  html[data-theme="dark"] #figCap { background: rgba(22,30,50,.92); color: #f3f6fb; }
+  html.bookfig #figCap.hastext { display: block; }
+  #figCap .cap { font-size: 13px; color: #4b5568; margin: 0 0 6px; }
+  html[data-theme="dark"] #figCap .cap { color: #c5cedb; }
+  #figCap .cap:last-child { margin-bottom: 0; }
+  #figCap .note { margin: 0; }
+  #figCap sub, #figCap sup { font-size: 0.75em; line-height: 0; }
+  html.bookfig.setopen #figCap { bottom: calc(var(--seth, 0px) + 50px); }
+  @media (min-width: 821px) {
+    #figCap { left: 16px; right: auto; width: min(420px, calc(100vw - 32px)); bottom: calc(76px + var(--sb)); }
+    html.bookfig.setopen #figCap { bottom: calc(76px + var(--sb)); }
+  }
+
+
   /* круглая кнопка «← Каталог» поверх молекулы */
   a.round { text-decoration: none; pointer-events: auto; }
 </style>
@@ -194,6 +209,7 @@
   <button id="bSecs" type="button" aria-label="Разделы"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Разделы</button>
   <button id="bFull"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Экран</button>
 </nav>
+<div id="figCap"></div>
 <div id="bookTreeBar">
   <button type="button" id="bBookTree">Учебник „Супрамолекулярная химия“</button>
 </div>
@@ -614,11 +630,23 @@
     const many = PVSet.visible(SET, setState).some(c => !c.hidden && (c.type === 'toggle' || (c.options || []).length > 1));
     return many || !!(SET.description || (SET.task && SET.task.text) || setItem.desc);
   }
+  function updateFigCap() {
+    const box = $('figCap');
+    if (!box) return;
+    const cap = (SET && SET.figure && SET.description) || '';
+    const note = (SET && SET.figure && setItem && setItem.note) || '';
+    const fmt = window.PVBook && PVBook.formatNote ? PVBook.formatNote : (t => { const d = document.createElement('div'); d.textContent = t; return d.innerHTML.replace(/\n/g, '<br>'); });
+    box.innerHTML = '';
+    if (cap.trim()) { const c = document.createElement('div'); c.className = 'cap'; c.innerHTML = fmt(cap); box.appendChild(c); }
+    if (note.trim()) { const n = document.createElement('div'); n.className = 'note'; n.innerHTML = fmt(note); box.appendChild(n); }
+    box.classList.toggle('hastext', !!(cap.trim() || note.trim()));
+  }
   function renderSet() {
     const desc = setItem.desc || (SET.figure ? SET.description || '' : '');
     $('setCur').textContent = setItem.title;
     $('setDesc').textContent = desc;
     $('setDesc').classList.toggle('hidden', !desc);
+    updateFigCap();
     if (SET.task) {
       const ans = setState.part === 'a';
       $('bCond').classList.toggle('on', !ans); $('bAns').classList.toggle('on', ans);

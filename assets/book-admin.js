@@ -550,6 +550,8 @@
       else itemLock.appendChild(h('p', { class: 'muted', style: 'margin:0 0 4px' }, 'Общие настройки вида — в блоке «Закрепить вид» у рисунка. Здесь можно только скрыть тип отдельных атомов.'));
       itemLock.appendChild(hideAtomsLine(it, rerender));
       box.appendChild(itemLock);
+      const note = h('textarea', { class: 'item-note', rows: 3, 'data-item-note': String(i), placeholder: 'Строки сохраняются. Можно H2O, Cu2+, H_{2}O, Cu^{2+}, **жирный**, *курсив*. HTML не вставляется.', oninput: e => { const v = e.target.value; if (v.trim()) it.note = v; else delete it.note; markDirty(); } }, it.note || '');
+      box.appendChild(h('label', { class: 'f note-lab' }, 'Пояснение (видно ученикам под рисунком)', note));
     });
     if (!part.items.length) box.appendChild(h('p', { class: 'muted', style: 'margin:4px 0' }, 'Структур нет.'));
     // добавить

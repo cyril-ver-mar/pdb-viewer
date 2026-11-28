@@ -1,6 +1,6 @@
 /* Учебник «Супрамолекулярная химия»: главы → «Материалы главы» и «Задачи и тесты» → рисунки.
    Данные: structures/_book/book.json (правится на странице-редакторе, см. README).
-   Рисунок (слот):  { id, title, caption, hidden, items:[{t, s, p, lock, sel}], controls, keep, set, params, lock }
+   Рисунок (слот):  { id, title, caption, hidden, items:[{t, s, p, lock, note, sel}], controls, keep, set, params, lock }
    Задача:          { id, title, caption, text, hidden, cond:{items,controls,keep,set}, ans:{…} }
    s — источник как в наборах (assets/set.js): pdb:путь, e:запись, id:1CRN, cid:…, cod:…, url:…
    Пустые рисунки (без структур) и скрытые ученикам не показываются. */
@@ -63,14 +63,14 @@
     if (ctr.length) {
       return {
         keep: !!part.keep, controls: ctr.map(c => ({ key: c.key, label: c.label || c.key, options: c.options.map(o => ({ v: String(o.v), t: o.t || String(o.v) })) })),
-        items: items.map((it, i) => ({ title: it.t || ('Структура ' + (i + 1)), desc: it.desc || '', ref: it.s, params: it.p || null, lock: it.lock || null, sel: Object.assign({}, it.sel || {}) })),
+        items: items.map((it, i) => ({ title: it.t || ('Структура ' + (i + 1)), desc: it.desc || '', note: it.note || '', ref: it.s, params: it.p || null, lock: it.lock || null, sel: Object.assign({}, it.sel || {}) })),
         default: part.default || {}
       };
     }
     return {
       keep: !!part.keep, list: true,
       controls: [{ key: 'i', label: 'Структура', options: items.map((it, i) => ({ v: String(i), t: it.t || (items.length === 1 && defTitle ? defTitle : 'Структура ' + (i + 1)) })) }],
-      items: items.map((it, i) => ({ title: it.t || (items.length === 1 && defTitle ? defTitle : 'Структура ' + (i + 1)), desc: it.desc || '', ref: it.s, params: it.p || null, lock: it.lock || null, sel: { i: String(i) } })),
+      items: items.map((it, i) => ({ title: it.t || (items.length === 1 && defTitle ? defTitle : 'Структура ' + (i + 1)), desc: it.desc || '', note: it.note || '', ref: it.s, params: it.p || null, lock: it.lock || null, sel: { i: String(i) } })),
       default: { i: '0' }
     };
   }
@@ -162,6 +162,24 @@
   }
 
 
+
+  function formatNote(raw) {
+    let s = String(raw == null ? '' : raw);
+    if (!String(s).trim()) return '';
+    s = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    s = s.replace(/_\{([^}]+)\}/g, '<sub>$1</sub>').replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+    s = s.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<i>$2</i>');
+    function formula(chunk) {
+      chunk = chunk.replace(/([A-Za-z][A-Za-z0-9]*?)([1-9]?[+-])/g, (_, form, ch) => form.replace(/([A-Z][a-z]?)(\d+)/g, '$1<sub>$2</sub>') + '<sup>' + ch + '</sup>');
+      chunk = chunk.replace(/([A-Z][a-z]?)(\d+)/g, '$1<sub>$2</sub>');
+      return chunk;
+    }
+    s = s.split(/(<[^>]+>)/).map((part, i) => i % 2 ? part : formula(part)).join('');
+    s = s.replace(/\n/g, '<br>');
+    return s;
+  }
+
   function figMeta(id) {
     const m = String(id || '').match(/^(\d+)([mt])(\d+)$/);
     return m ? { id: String(id), chapter: +m[1], sec: m[2], n: +m[3] } : null;
@@ -212,5 +230,5 @@
     }
   }
 
-  window.PVBook = { BOOK_PATH, SECTIONS, CHAPTERS, loadBook, filled, partFilled, isTask, visibleToStudents, findSlot, figHref, bookHref, safeBack, countItems, figureDef, newSlot, nextSeq, emptyBook, figMeta, studentBack, renderTree };
+  window.PVBook = { BOOK_PATH, SECTIONS, CHAPTERS, loadBook, filled, partFilled, isTask, visibleToStudents, findSlot, figHref, bookHref, safeBack, countItems, figureDef, newSlot, nextSeq, emptyBook, figMeta, studentBack, renderTree, formatNote };
 })();
