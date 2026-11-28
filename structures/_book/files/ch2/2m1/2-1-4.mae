@@ -1,0 +1,129 @@
+{ 
+ s_m_m2io_version
+ :::
+ 2.0.0 
+} 
+
+f_m_ct { 
+ s_m_title
+ s_m_entry_id
+ s_m_entry_name
+ r_pdb_PDB_CRYST1_a
+ r_pdb_PDB_CRYST1_b
+ r_pdb_PDB_CRYST1_c
+ r_pdb_PDB_CRYST1_alpha
+ r_pdb_PDB_CRYST1_beta
+ r_pdb_PDB_CRYST1_gamma
+ s_pdb_PDB_CRYST1_Space_Group
+ i_pdb_PDB_CRYST1_z
+ s_pdb_PDB_format_version
+ s_m_Source_Path
+ s_m_Source_File
+ i_m_Source_File_Index
+ r_m_Unit_Cell_Density/g/cm^3
+ r_m_Unit_Cell_Volume/Ang.^3
+ s_m_Unit_Cell_Formula
+ s_mae_pbc_position
+ i_matsci_Space_Group_ID
+ r_chorus_box_ax
+ r_chorus_box_ay
+ r_chorus_box_az
+ r_chorus_box_bx
+ r_chorus_box_by
+ r_chorus_box_bz
+ r_chorus_box_cx
+ r_chorus_box_cy
+ r_chorus_box_cz
+ i_m_ct_format
+ :::
+ 2-1-4 
+  5 
+  241370.1 
+  10.722
+  10.9
+  27.635
+  90
+  90
+  90
+  "P b c a" 
+  1
+  3.0 
+  D:\Program\Downloads 
+  241370.cif 
+  1
+  1.30528066342628
+  3229.696923
+  "(O2 N3 C19 H15)8" 
+  center_structure 
+  61
+  21.444
+  0
+  0
+  0
+  21.8
+  0
+  0
+  0
+  27.635
+  2
+ m_atom[11] { 
+  # First column is atom index #
+  i_m_mmod_type
+  r_m_x_coord
+  r_m_y_coord
+  r_m_z_coord
+  i_m_residue_number
+  i_m_color
+  s_m_pdb_residue_name
+  s_m_pdb_atom_name
+  i_m_atomic_number
+  i_m_representation
+  s_m_color_rgb
+  s_m_atom_name
+  r_m_pdb_occupancy
+  r_matsci_COV_radius/Ang.
+  r_matsci_f1
+  r_matsci_f2
+  r_matsci_f3
+  i_m_pdb_convert_problem
+  i_matsci_Symmetry_Label
+  i_pdb_PDB_serial
+  b_matsci_ASU_Atom
+  s_matsci_f1f2f3
+  :::
+  1 25 30.325422 2.877876 13.148073 5 38 "UNL " " N  " 7 3 2E2EFF  N29  1 0.75 1.52807312068644 0.411100917431193 0.147638863759725 4 29 29 0 "(1.5281, 0.4111, 0.1476)" 
+  2 2 30.048015 3.001074 11.859843 5 134 "UNL " " C  " 6 3 96FF2E  C30  1 0.77 1.64838649505689 0.384678899082569 0.150099511489054 4 30 30 0 "(1.6484, 0.3847, 0.1501)" 
+  3 2 30.991280 2.941772 10.862570 5 134 "UNL " " C  " 6 3 96FF2E  C31  1 0.77 1.69996269352733 0.277981651376147 0.132766419395694 4 31 31 0 "(1.7000, 0.2780, 0.1328)" 
+  4 2 32.301706 2.735315 11.203322 5 134 "UNL " " C  " 6 3 96FF2E  C32  1 0.77 1.62376422309271 0.193119266055046 0.111271937760087 4 32 32 0 "(1.6238, 0.1931, 0.1113)" 
+  5 2 32.609596 2.585151 12.541517 1 134 "UNL " " C  " 6 3 96FF2E  C33  1 0.77 1.49813467636635 0.219724770642202 0.107725710150172 4 33 33 0 "(1.4981, 0.2197, 0.1077)" 
+  6 2 31.594432 2.680742 13.456039 1 134 "UNL " " C  " 6 3 96FF2E  C34  1 0.77 1.45616489460921 0.328073394495413 0.126831916048489 4 34 34 0 "(1.4562, 0.3281, 0.1268)" 
+  7 41 29.075435 3.161960 11.652695 5 21 "UNL " " H  " 1 3 FFFFFF  H35  1 0.32 1.70098862152584 0.448990825688073 0.166491767685906 4 35 35 0 "(1.7010, 0.4490, 0.1665)" 
+  8 41 30.697014 3.062316 9.922625 5 21 "UNL " " H  " 1 3 FFFFFF  H36  1 0.32 1.79099048684947 0.264954128440367 0.136710692961824 4 36 36 0 "(1.7910, 0.2650, 0.1367)" 
+  9 41 33.000741 2.643713 10.534148 5 21 "UNL " " H  " 1 3 FFFFFF  H37  1 0.32 1.65612758813654 0.117981651376147 0.097087027320427 4 37 37 0 "(1.6561, 0.1180, 0.0971)" 
+  10 41 33.514566 2.388881 12.808882 1 21 "UNL " " H  " 1 3 FFFFFF  H38  1 0.32 1.4429210968103 0.16394495412844 0.0911887099692419 4 38 38 0 "(1.4429, 0.1639, 0.0912)" 
+  11 41 31.799221 2.569486 14.399807 1 21 "UNL " " H  " 1 3 FFFFFF  H39  1 0.32 1.36802835291923 0.347981651376147 0.124298896327121 4 39 39 0 "(1.3680, 0.3480, 0.1243)" 
+  :::
+ } 
+ m_bond[11] { 
+  # First column is bond index #
+  i_m_from
+  i_m_to
+  i_m_order
+  i_m_from_rep
+  i_m_to_rep
+  :::
+  1 1 6 2 3 3
+  2 1 2 1 3 3
+  3 2 3 2 3 3
+  4 2 7 1 3 3
+  5 3 8 1 3 3
+  6 3 4 1 3 3
+  7 4 5 2 3 3
+  8 4 9 1 3 3
+  9 5 6 1 3 3
+  10 5 10 1 3 3
+  11 6 11 1 3 3
+  :::
+ } 
+} 
+
