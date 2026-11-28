@@ -90,6 +90,19 @@
     table.bulk tr.bad td { background: none; }
     table.bulk select { max-width: 100%; width: 100%; }
   }
+  .lockbox { border: 1px solid var(--ui-line); border-radius: 10px; padding: 8px 10px; margin: 10px 0; }
+  .lockbox h4 { margin: 0 0 6px; font-size: 13px; }
+  .lockbox .hint { margin: 0 0 8px; font-size: 12.5px; color: var(--ui-muted); }
+  .lockopt { display: flex; gap: 8px; align-items: flex-start; min-height: 36px; margin: 2px 0; }
+  .lockopt input { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+  .lockhide { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+  .lockdlg { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 80; display: flex; align-items: center; justify-content: center; padding: 12px; }
+  .lockdlg .card { background: var(--ui-surface); color: var(--ui-fg); border-radius: 14px; width: min(760px, 96vw); max-height: 92vh; overflow: auto; padding: 14px 16px; box-shadow: var(--ui-shadow); }
+  .lockdlg #lockView { height: 240px; border: 1px solid var(--ui-line); border-radius: 10px; margin: 8px 0; }
+  .lockdlg .alist { max-height: 240px; overflow: auto; display: grid; gap: 4px; margin: 8px 0; }
+  .lockdlg .alist label { display: flex; gap: 8px; align-items: center; min-height: 36px; padding: 2px 6px; border-radius: 8px; }
+  .lockdlg .alist label.on { background: var(--ui-acc-soft, #e0e7ff); }
+  .lockdlg .alist .ov { font-size: 12px; color: #9a3412; }
   .hidden { display: none !important; }
   @media (max-width: 700px) {
     .bar { position: static; }
@@ -189,7 +202,7 @@
   <details class="box">
     <summary>Как это работает</summary>
     <ul class="muted" style="margin:8px 0 0 18px;padding:0;font-size:14px">
-      <li>Файлы Maestro (.mae, .maegz) открываются со сценой: цвета атомов, представление (каркас, трубки, шарики и палочки, CPK), скрытые атомы, подписи и связи нулевого порядка (пунктиром). Ученик может переключить «Стиль/Цвета из Maestro» ↔ стандартные в меню «Вид».</li>
+      <li>Файлы Maestro (.mae, .maegz) открываются со сценой: цвета атомов, представление (каркас, трубки, шарики и палочки, CPK), скрытые атомы, подписи и связи нулевого порядка (пунктиром). Ученик может переключить «Стиль/Цвета согласно учебнику» ↔ «Стандартный стиль» / «Цвета по CPK-схеме» в меню «Вид». У рисунка можно «Закрепить вид»: тогда ученик видит только стиль учебника, не выбирает наложенные атомы и не видит скрытый тип (в редакторе и у учителя всё открыто).</li>
       <li>Все названия, подписи и списки структур хранятся в <code>structures/_book/book.json</code>, файлы структур — в <code>structures/_book/files/</code>.</li>
       <li>«Сохранить на GitHub» отправляет один коммит: книгу и все новые файлы. Через 1–2 минуты GitHub Actions опубликует сайт.</li>
       <li>Несколько структур в рисунке — у ученика появится меню «Выбор структуры». «Параметры» дают несколько рядов кнопок, как у краун-эфиров.</li>
@@ -206,6 +219,7 @@
 <script>window.qrcode || document.write('<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js"><\/script>')</script>
 <script src="assets/vendor/pako.min.js"></script>
 <script src="assets/mae.js"></script>
+<script src="assets/book-lock.js"></script>
 <script src="assets/book.js"></script>
 <script src="assets/book-place.js"></script>
 <script src="assets/book-admin.js"></script>

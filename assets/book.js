@@ -1,6 +1,6 @@
 /* Учебник «Супрамолекулярная химия»: главы → «Материалы главы» и «Задачи и тесты» → рисунки.
    Данные: structures/_book/book.json (правится на странице-редакторе, см. README).
-   Рисунок (слот):  { id, title, caption, hidden, items:[{t, s, p, sel}], controls, keep, set, params }
+   Рисунок (слот):  { id, title, caption, hidden, items:[{t, s, p, lock, sel}], controls, keep, set, params, lock }
    Задача:          { id, title, caption, text, hidden, cond:{items,controls,keep,set}, ans:{…} }
    s — источник как в наборах (assets/set.js): pdb:путь, e:запись, id:1CRN, cid:…, cod:…, url:…
    Пустые рисунки (без структур) и скрытые ученикам не показываются. */
@@ -63,14 +63,14 @@
     if (ctr.length) {
       return {
         keep: !!part.keep, controls: ctr.map(c => ({ key: c.key, label: c.label || c.key, options: c.options.map(o => ({ v: String(o.v), t: o.t || String(o.v) })) })),
-        items: items.map((it, i) => ({ title: it.t || ('Структура ' + (i + 1)), desc: it.desc || '', ref: it.s, params: it.p || null, sel: Object.assign({}, it.sel || {}) })),
+        items: items.map((it, i) => ({ title: it.t || ('Структура ' + (i + 1)), desc: it.desc || '', ref: it.s, params: it.p || null, lock: it.lock || null, sel: Object.assign({}, it.sel || {}) })),
         default: part.default || {}
       };
     }
     return {
       keep: !!part.keep, list: true,
       controls: [{ key: 'i', label: 'Структура', options: items.map((it, i) => ({ v: String(i), t: it.t || (items.length === 1 && defTitle ? defTitle : 'Структура ' + (i + 1)) })) }],
-      items: items.map((it, i) => ({ title: it.t || (items.length === 1 && defTitle ? defTitle : 'Структура ' + (i + 1)), desc: it.desc || '', ref: it.s, params: it.p || null, sel: { i: String(i) } })),
+      items: items.map((it, i) => ({ title: it.t || (items.length === 1 && defTitle ? defTitle : 'Структура ' + (i + 1)), desc: it.desc || '', ref: it.s, params: it.p || null, lock: it.lock || null, sel: { i: String(i) } })),
       default: { i: '0' }
     };
   }
@@ -103,6 +103,7 @@
       def.title = slot.title || def.title || '';
       def.description = slot.caption || '';
       def.params = Object.assign({}, def.params || {}, slot.params || {});
+      def.lock = slot.lock || null;
     } else {
       const parts = [];
       const controls = [{ key: 'part', label: 'Задача', hidden: true, options: [] }];
@@ -121,7 +122,7 @@
       if (!parts.includes('c')) dflt.part = 'a';
       def = {
         title: slot.title || '', description: slot.caption || '', controls, items, default: dflt,
-        keep: false, params: Object.assign({}, slot.params || {}),
+        keep: false, params: Object.assign({}, slot.params || {}), lock: slot.lock || null,
         task: { text: slot.text || '', hasCond: parts.includes('c'), hasAns: parts.includes('a') }
       };
     }

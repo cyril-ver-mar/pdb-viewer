@@ -683,6 +683,8 @@
       this._measShapes = [];
       this._measLabels = [];
       this._blockPick = 0;
+      this.lock = null;
+      this._lockInfo = null;
       this.onMeas = null;
       this._ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { this.viewer.resize(); this.viewer.render(); }) : null;
       if (this._ro) this._ro.observe(el);
@@ -903,6 +905,7 @@
     }
     atomCaption(a) {
       if (!a) return '?';
+      if (this._atomHidden(a)) return '?';
       const e = a.elem || '?';
       const nm = String(a.atom || '').trim();
       const resn = String(a.resn || '').trim();
@@ -910,6 +913,28 @@
       if (hasRes) return (nm || e) + ' (' + resn + ' ' + a.resi + (a.chain ? ' ' + a.chain : '') + ')';
       if (nm && nm !== e) return nm;
       return e + ' ' + a.measId;
+    }
+    setLock(lock) {
+      this.lock = (typeof PVLock !== 'undefined' && PVLock.normalize) ? PVLock.normalize(lock) : (lock || null);
+      this._refreshLock();
+    }
+    _refreshLock() {
+      this._lockInfo = null;
+      if (!this.lock || typeof PVLock === 'undefined' || !this.model) return;
+      const o = this.o;
+      this._lockInfo = PVLock.analyze(this.model.selectedAtoms({}), {
+        maeStyle: !!(this.scene && o.msc !== '0'),
+        style: this.effectiveStyle(),
+        showH: isOn(o.h),
+        lock: this.lock
+      });
+    }
+    _resolvePick(atom) {
+      if (!atom || !this.lock || !this.lock.inner || !this._lockInfo || typeof PVLock === 'undefined') return atom;
+      return PVLock.resolve(atom, this._lockInfo, this.model ? this.model.selectedAtoms({}) : []);
+    }
+    _atomHidden(atom) {
+      return !!(typeof PVLock !== 'undefined' && this._lockInfo && PVLock.isHidden(atom, this._lockInfo));
     }
     _measValue(type, atoms) {
       if (type === 'd') return measDist(atoms[0], atoms[1]);
@@ -943,10 +968,12 @@
     }
     _onPick(atom) {
       if (this._blockPick && Date.now() < this._blockPick) return;
+      atom = this._resolvePick(atom);
       if (this.measMode) { this.pickAtom(atom); return; }
       if (this.onAtomClick) this.onAtomClick(atom);
     }
     pickAtom(atom) {
+      atom = this._resolvePick(atom);
       if (!this.measMode || !atom) return;
       const id = atom.measId;
       if (!id) return;
@@ -1090,6 +1117,7 @@
       const repBefore = this.o.rep, addhBefore = this.o.addh;
       const ixBefore = [this.o.ix, this.o.ixsel, this.o.ixch, this.o.ixres, this.o.ixrad].join('|');
       if (newOpts) Object.assign(this.o, newOpts);
+      if (this.lock && this.lock.style && this.scene) { this.o.msc = '1'; this.o.mcol = '1'; }
       if (this._text && newOpts && (String(this.o.rep) !== String(repBefore) || String(this.o.addh) !== String(addhBefore))) {
         this._rebuild(String(this.o.rep) !== String(repBefore) ? 'rep' : 'addh');
         return;
@@ -1124,11 +1152,12 @@
         const sc = this._surfPaint(color);
         v.addSurface(surf, Object.assign({ opacity: Math.max(0.1, Math.min(1, parseFloat(o.sop) || 0.6)) }, sc), this._surfSel());
       }
+      this._refreshLock();
       if (o.labels === 'atoms') {
         const atoms = this.model.selectedAtoms({ not: { resn: WATERS } }).filter(a => isOn(o.h) || (a.elem !== 'H' && a.elem !== 'D'));
         const lim = atoms.slice(0, 400);
         const dark = isDark(o.bg);
-        for (const a of lim) v.addLabel(a.elem + (this.stats.isMacro ? '' : ''), { position: { x: a.x, y: a.y, z: a.z }, fontSize: 13, fontColor: dark ? 'white' : 'black', backgroundColor: dark ? '#000000' : '#ffffff', backgroundOpacity: 0.55, borderThickness: 0, inFront: true, alignment: 'center' });
+        for (const a of lim) v.addLabel((this._atomHidden(a) ? '?' : a.elem) + (this.stats.isMacro ? '' : ''), { position: { x: a.x, y: a.y, z: a.z }, fontSize: 13, fontColor: dark ? 'white' : 'black', backgroundColor: dark ? '#000000' : '#ffffff', backgroundOpacity: 0.55, borderThickness: 0, inFront: true, alignment: 'center' });
       } else if (o.labels === 'res') {
         const dark = isDark(o.bg);
         v.addResLabels({ not: { resn: WATERS }, atom: ['CA', "C1'"] }, { fontSize: 10, fontColor: dark ? 'white' : 'black', backgroundColor: dark ? 'black' : 'white', backgroundOpacity: 0.6, inFront: true });
@@ -1181,6 +1210,7 @@
         const dark = isDark(o.bg);
         for (const L of this.scene.labels.slice(0, 300)) {
           const a = atoms[L.i]; if (!a) continue;
+          if (this._atomHidden(a)) continue;
           v.addLabel(L.text, { position: { x: a.x, y: a.y, z: a.z }, fontSize: 14, fontColor: dark ? 'white' : 'black', backgroundColor: dark ? '#000000' : '#ffffff', backgroundOpacity: 0.5, borderThickness: 0, inFront: true, alignment: 'center' });
         }
       }

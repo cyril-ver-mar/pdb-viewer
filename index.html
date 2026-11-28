@@ -299,6 +299,7 @@
 <script src="assets/mae.js"></script>
 <script src="assets/core.js"></script>
 <script src="assets/set.js"></script>
+<script src="assets/book-lock.js"></script>
 <script src="assets/book.js"></script>
 <script>
 (function () {
@@ -471,11 +472,12 @@
       mv = new PV.MolView($('viewer'), o);
       mv.onMeas = () => renderMeas();
       mv.onAtomClick = a => {
+        if (mv._atomHidden && mv._atomHidden(a)) { toast('?'); return; }
         const parts = [a.elem];
         if (a.atom && a.atom !== a.elem) parts.push('(' + a.atom + ')');
         if (a.resn && mv.stats.isMacro) parts.push('· ' + a.resn + ' ' + a.resi + (a.chain ? ' цепь ' + a.chain : ''));
         else if (a.resn && a.resn !== 'UNL' && a.resn !== 'UNK') parts.push('· ' + a.resn);
-        if (a.partialCharge != null && isFinite(+a.partialCharge)) parts.push('· заряд ' + (+a.partialCharge).toFixed(2));
+        if (!(SET && SET.figure) && a.partialCharge != null && isFinite(+a.partialCharge)) parts.push('· заряд ' + (+a.partialCharge).toFixed(2));
         toast(ELEM[a.elem] ? parts.join(' ') + ' — ' + ELEM[a.elem] : parts.join(' '));
       };
       mv.onDecorate = () => { if (SET && SET.ions) PVSet.ionStyle(mv, $('cIon').checked); };
@@ -502,6 +504,7 @@
       if (SET) title = setItem.title || title;
       $('title').textContent = SET ? (o.title || SET.title || 'Набор структур') : title;
       document.title = (SET ? $('title').textContent + ': ' + title : title) + ' — 3D';
+      applyStudentLock();
       fillInfo(title);
       syncUI();
       $('overlay').classList.add('hide');
@@ -652,12 +655,29 @@
   window.addEventListener('resize', () => { if (SET) fitSetPad(); });
   const ELEM = { H: 'водород', C: 'углерод', N: 'азот', O: 'кислород', S: 'сера', P: 'фосфор', F: 'фтор', CL: 'хлор', Cl: 'хлор', BR: 'бром', Br: 'бром', I: 'иод', NA: 'натрий', Na: 'натрий', K: 'калий', MG: 'магний', Mg: 'магний', CA: 'кальций', Ca: 'кальций', FE: 'железо', Fe: 'железо', ZN: 'цинк', Zn: 'цинк', CU: 'медь', Cu: 'медь', MN: 'марганец', Mn: 'марганец', CO: 'кобальт', Co: 'кобальт', NI: 'никель', Ni: 'никель', SE: 'селен', Se: 'селен', B: 'бор', SI: 'кремний', Si: 'кремний' };
 
+  function studentLock() {
+    if (!SET || !SET.figure || typeof PVLock === 'undefined') return null;
+    return PVLock.effective(SET.lock, setItem && setItem.lock);
+  }
+  function applyStudentLock() {
+    const lock = studentLock();
+    if (mv && SET && SET.figure) {
+      if (mv.o.color === 'charge' || mv.o.color === 'spectrum') mv.o.color = 'auto';
+      if (mv.o.scol === 'charge') mv.o.scol = '';
+    }
+    if (mv && mv.setLock) mv.setLock(lock);
+    const hideStyle = !!(lock && lock.style) || (mv && PV.isOn(mv.o.lock));
+    $('bStyle').classList.toggle('hidden', hideStyle);
+    return lock;
+  }
   function fillInfo(title) {
     $('iTitle').textContent = title;
     const st = mv.stats, rows = [];
+    const lock = studentLock();
+    const hideForm = !!(lock && (lock.hideForm || (mv._lockInfo && mv._lockInfo.hideForm)));
     if (info.description) rows.push(['Описание', info.description]);
-    if (info.title && info.title !== title) rows.push(['Название', PV.titleCase(info.title)]);
-    if (info.compound.length) rows.push(['Молекулы', info.compound.map(PV.titleCase).join('; ')]);
+    if (info.title && info.title !== title && !hideForm) rows.push(['Название', PV.titleCase(info.title)]);
+    if (info.compound.length && !hideForm) rows.push(['Молекулы', info.compound.map(PV.titleCase).join('; ')]);
     if (info.idcode) rows.push(['PDB ID', info.idcode]);
     if (info.organism) rows.push(['Организм', PV.titleCase(info.organism)]);
     if (info.method) rows.push(['Метод', PV.titleCase(info.method)]);
@@ -672,7 +692,7 @@
       if (c) rows.push(['Ячейка', [c.a, c.b, c.c].map(x => Number(x).toFixed(2)).join(' × ') + ' Å']);
       rows.push(['Повтор ячеек', PV.repLabel(mv.o.rep)]);
     }
-    if (mv.chargeMethod) rows.push(['Заряды', mv.chargeMethod]);
+    if (mv.chargeMethod && !(SET && SET.figure)) rows.push(['Заряды', mv.chargeMethod]);
     if (mv.hWarn) rows.push(['Водороды', mv.hWarn]);
     rows.push(['Источник', loaded.origin + ' (' + loaded.fmt.toUpperCase() + ')']);
     $('iList').innerHTML = '';
@@ -697,7 +717,8 @@
   function syncUI() {
     const st = mv.stats;
     chips('chStyle', PV.STYLES, 'style', k => k !== 'auto' && (k !== 'cartoon' || st.hasPolymer));
-    chips('chColor', PV.COLORS, 'color', k => k !== 'auto' && ((k !== 'chain' && k !== 'ss') || st.isMacro));
+    const bookFig = !!(SET && SET.figure);
+    chips('chColor', PV.COLORS, 'color', k => k !== 'auto' && !(bookFig && (k === 'spectrum' || k === 'charge')) && ((k !== 'chain' && k !== 'ss') || st.isMacro));
     chips('chLabels', PV.LABELS, 'labels', k => k !== 'res' || st.isMacro);
     const es = mv.effectiveStyle(), ec = mv.effectiveColor(es);
     const maeSt = !!(mv.scene && mv.o.msc !== '0'), maeCo = !!(mv.scene && mv.o.mcol !== '0' && ec === 'element');
@@ -705,10 +726,11 @@
     $('chColor').querySelectorAll('.chip').forEach(c => c.classList.toggle('sel', !maeCo && c.dataset.k === ec));
     $('maeBox').classList.toggle('hidden', !mv.scene);
     if (mv.scene) {
-      chipSet('chMaeStyle', { mae: 'Стиль из Maestro', std: 'Стандартный стиль' }, maeSt ? 'mae' : 'std', v => mv.apply({ msc: v === 'mae' ? '1' : '0' }));
-      chipSet('chMaeCol', { mae: 'Цвета из Maestro', std: 'Стандартные цвета' }, maeCo ? 'mae' : 'std', v => mv.apply(v === 'mae' ? { mcol: '1', color: 'auto' } : { mcol: '0' }));
+      chipSet('chMaeStyle', { mae: 'Стиль согласно учебнику', std: 'Стандартный стиль' }, maeSt ? 'mae' : 'std', v => mv.apply({ msc: v === 'mae' ? '1' : '0' }));
+      chipSet('chMaeCol', { mae: 'Цвета согласно учебнику', std: 'Цвета по CPK-схеме' }, maeCo ? 'mae' : 'std', v => mv.apply(v === 'mae' ? { mcol: '1', color: 'auto' } : { mcol: '0' }));
       $('maeNote').textContent = mv.stats.zob ? 'Связи нулевого порядка (пунктир): ' + mv.stats.zob : '';
     }
+    applyStudentLock();
     $('chLabels').querySelectorAll('.chip').forEach(c => c.classList.toggle('sel', c.dataset.k === mv.o.labels));
     $('cSurf').checked = PV.isOn(mv.o.surface) || ['vdw', 'ms', 'sas'].includes(mv.o.surface);
     $('cDark').checked = PV.isDark(mv.o.bg);
@@ -718,7 +740,10 @@
     const surfOn = !!mv._surfType();
     $('surfBox').classList.toggle('hidden', !surfOn);
     chipSet('chSurf', { '1': 'Авто', vdw: 'vdW', sas: 'SAS', ses: 'SES' }, mv.o.surface === 'ms' ? 'ses' : (['vdw', 'sas', 'ses'].includes(mv.o.surface) ? mv.o.surface : '1'), v => mv.apply({ surface: v }));
-    chipSet('chScol', { '': 'Как молекула', element: 'Элементы', charge: 'Заряд', hp: 'Гидрофобность', chain: 'Цепи' }, mv.o.scol || '', v => mv.apply({ scol: v }));
+    const scolOpts = bookFig
+      ? { '': 'Как молекула', element: 'Элементы', hp: 'Гидрофобность', chain: 'Цепи' }
+      : { '': 'Как молекула', element: 'Элементы', charge: 'Заряд', hp: 'Гидрофобность', chain: 'Цепи' };
+    chipSet('chScol', scolOpts, mv.o.scol || '', v => mv.apply({ scol: v }));
     chipSet('chSsel', { all: 'Вся', ligand: 'Лиганд', chain: 'Цепь', res: 'Остаток' }, mv.o.ssel || 'all', v => mv.apply({ ssel: v }));
     const ixOn = new Set(String(mv.o.ix || '').split(/[,+\s]+/).filter(Boolean));
     chipSet('chIx', { hb: 'H-связи', xb: 'Галоген', salt: 'Ионные', pi: 'π–π', cat: 'Катион–π', hp: 'Гидрофоб.', vdw: 'vdW' }, null, (k) => {
@@ -792,7 +817,7 @@
   function renderLegend() {
     const box = $('legend'); if (!box || !mv) return; box.innerHTML = '';
     const items = [];
-    if (mv.o.color === 'charge' || mv.o.scol === 'charge') {
+    if (!(SET && SET.figure) && (mv.o.color === 'charge' || mv.o.scol === 'charge')) {
       items.push(['#3b82f6', 'заряд −'], ['#ffffff', '0'], ['#ef4444', 'заряд +']);
       if (mv.chargeMethod) items.push(['#e5e7eb', mv.chargeMethod]);
     }

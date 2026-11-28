@@ -1,7 +1,7 @@
 /* Импорт Maestro (.mae/.maegz) и раскладка файлов по именам.
    1) разбор файла (без браузера): атомы, связи, цвета, представления, связи нулевого порядка;
    2) правило имён «глава.рисунок.часть» и «!» для задач (assets/book-place.js);
-   3) отрисовка в просмотрщике: пунктир виден, переключатели «Стиль/Цвета из Maestro»; рисунок учебника
+   3) отрисовка в просмотрщике: пунктир виден, переключатели «Стиль/Цвета согласно учебнику»; рисунок учебника
       с вариантами #ct=…; страница учителя; массовая загрузка в редакторе (GitHub API поддельный).
    Запуск: BASE=http://127.0.0.1:18431/ SHOTS=/workspace/shots node tools/test-mae.mjs
    MAE=путь1,путь2 — дополнительно разобрать эти файлы (только пункт 1). */
@@ -193,16 +193,16 @@ for (const dn of DEV) {
   await p.click('#bStyle').catch(() => p.evaluate(() => document.getElementById('sheetStyle').classList.add('open')));
   await p.waitForTimeout(400);
   const vis = await p.evaluate(() => !document.getElementById('maeBox').classList.contains('hidden') && [...document.querySelectorAll('#chMaeStyle .chip, #chMaeCol .chip')].map(b => b.textContent + (b.classList.contains('sel') ? '*' : '')).join('|'));
-  ok(`[${dn}] меню «Вид»: «Стиль/Цвета из Maestro» выбраны`, vis === 'Стиль из Maestro*|Стандартный стиль|Цвета из Maestro*|Стандартные цвета', String(vis));
+  ok(`[${dn}] меню «Вид»: «Стиль/Цвета согласно учебнику» выбраны`, vis === 'Стиль согласно учебнику*|Стандартный стиль|Цвета согласно учебнику*|Цвета по CPK-схеме', String(vis));
   if (SHOTS && dn === 'desk') await p.screenshot({ path: path.join(SHOTS, 'mae-style-menu-desk.png') });
   await p.evaluate(() => [...document.querySelectorAll('#chMaeCol .chip')][1].click());
   await p.waitForTimeout(300);
   const c2 = await styleOf(p, 8);
-  ok(`[${dn}] «Стандартные цвета» → Jmol, стиль Maestro остаётся`, c2.stick && /jmol/i.test(String(c2.stick.color)) && c2.sphere.scale === 0.27, JSON.stringify(c2));
+  ok(`[${dn}] «Цвета по CPK-схеме» → Jmol, стиль учебника остаётся`, c2.stick && /jmol/i.test(String(c2.stick.color)) && c2.sphere.scale === 0.27, JSON.stringify(c2));
   await p.evaluate(() => [...document.querySelectorAll('#chMaeStyle .chip')][1].click());
   await p.waitForTimeout(300);
   const h2 = await styleOf(p, HID);
-  ok(`[${dn}] «Стандартный стиль» → скрытые в Maestro H видны, пунктир остаётся`, !!h2.stick && (await p.evaluate(() => pdbViewer.mv._zobShapes.length)) === 12, JSON.stringify(h2));
+  ok(`[${dn}] «Стандартный стиль» → скрытые в учебнике H видны, пунктир остаётся`, !!h2.stick && (await p.evaluate(() => pdbViewer.mv._zobShapes.length)) === 12, JSON.stringify(h2));
   await p.evaluate(() => { [...document.querySelectorAll('#chMaeStyle .chip')][0].click(); [...document.querySelectorAll('#chMaeCol .chip')][0].click(); });
   await p.waitForTimeout(300);
   ok(`[${dn}] обратно «из Maestro»`, /33CC33/i.test((await styleOf(p, 8)).stick.color) && !Object.keys(await styleOf(p, HID)).length);

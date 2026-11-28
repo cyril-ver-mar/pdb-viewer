@@ -376,6 +376,152 @@
   }
   function cleanFileName(n) { return String(n).replace(/[^\w.\-а-яё]+/gi, '_').replace(/^_+|_+$/g, '') || 'structure.pdb'; }
 
+
+  function flagsOf(obj) {
+    return Object.assign({ style: false, inner: false, hideOv: false, hideForm: false, all: false, hide: [] },
+      (window.PVLock && obj && PVLock.normalize(obj.lock)) || {});
+  }
+  function writeFlags(obj, flags) {
+    const c = window.PVLock ? PVLock.compact(flags) : null;
+    if (c) obj.lock = c; else delete obj.lock;
+    markDirty();
+  }
+  function lockChecks(obj, keys, rerender) {
+    const f = flagsOf(obj);
+    const box = h('div', { class: 'lockflags' });
+    const rows = {
+      style: 'Закрепить стиль и цвета согласно учебнику (ученики не переключают «Вид»)',
+      inner: 'Внутренние (наложенные) атомы нельзя выбрать',
+      hideOv: 'Скрыть тип всех наложенных атомов',
+      hideForm: 'Скрыть формулу (состав) у учеников',
+      all: 'Применить ко всем вариантам этого рисунка'
+    };
+    for (const k of keys) {
+      const inp = h('input', { type: 'checkbox', checked: !!f[k], 'data-lock': k, onchange: e => {
+        const next = flagsOf(obj);
+        const wasAll = next.all;
+        next[k] = e.target.checked;
+        if (k === 'all' && wasAll && !next.all && obj.items) {
+          for (const it of obj.items) {
+            const itf = flagsOf(it);
+            if (!itf.style && !itf.inner && !itf.hideOv && !itf.hideForm) {
+              writeFlags(it, Object.assign({}, next, { all: false, hide: itf.hide }));
+            }
+          }
+        }
+        writeFlags(obj, next);
+        rerender();
+      } });
+      box.appendChild(h('label', { class: 'lockopt' }, inp, rows[k]));
+    }
+    return box;
+  }
+  function hideAtomsLine(it, rerender) {
+    const f = flagsOf(it);
+    const line = h('div', { class: 'lockhide' });
+    line.appendChild(h('span', { class: 'muted' }, f.hide.length ? ('Скрыт тип атомов: № ' + f.hide.join(', ')) : 'Тип отдельных атомов не скрыт'));
+    line.appendChild(h('button', { type: 'button', class: 'btn sm', onclick: () => openLockPick(it, rerender) }, 'Выбрать атомы…'));
+    if (f.hide.length) line.appendChild(h('button', { type: 'button', class: 'btn sm', onclick: () => { const n = flagsOf(it); n.hide = []; writeFlags(it, n); rerender(); } }, 'Сбросить'));
+    return line;
+  }
+  function b64ToText(b64) {
+    const bin = atob(String(b64 || '').replace(/\s/g, ''));
+    const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(u);
+  }
+  async function itemFileText(it) {
+    const raw = String(it.s || '').replace(/^pdb:/, '');
+    const path = raw.split('#')[0].split('?')[0];
+    const ct = (/[?#](?:.*&)?ct=(\d+)/.exec(raw) || /#ct=(\d+)/.exec(raw) || [])[1];
+    let text = '';
+    if (pending.has(path)) text = b64ToText(pending.get(path).b64);
+    else {
+      const r = await fetch(path);
+      if (!r.ok) throw new Error('Не удалось открыть файл (' + r.status + ')');
+      const buf = new Uint8Array(await r.arrayBuffer());
+      text = new TextDecoder().decode(buf[0] === 0x1f && buf[1] === 0x8b && window.pako ? pako.ungzip(buf) : buf);
+    }
+    if (ct && window.PVMae) text = PVMae.extract(text, ct);
+    return text;
+  }
+  function loadScript(src) {
+    return new Promise((res, rej) => {
+      if ([...document.scripts].some(s => (s.src || '').includes(src))) return res();
+      const e = document.createElement('script');
+      e.src = src; e.onload = res; e.onerror = () => rej(new Error('Не загрузился ' + src));
+      document.head.appendChild(e);
+    });
+  }
+  async function ensureViewerLibs() {
+    if (window.$3Dmol && window.PV && window.PV.MolView) return;
+    if (!window.$3Dmol) await loadScript('assets/vendor/3Dmol-min.js');
+    if (!window.$3Dmol) throw new Error('Нет 3Dmol');
+    await loadScript('assets/3dmol-direct.js');
+    if (!window.PVChem) await loadScript('assets/chem.js');
+    if (!window.PV || !window.PV.MolView) await loadScript('assets/core.js');
+  }
+  async function openLockPick(it, rerender) {
+    let text;
+    try { text = await itemFileText(it); }
+    catch (e) { toast('Не удалось открыть структуру: ' + (e.message || e), 4000); return; }
+    const isMae = /f_m_ct|m_atom\[/.test(text);
+    let atoms = [];
+    if (isMae && window.PVMae) {
+      const scene = PVMae.to3Dmol(text);
+      atoms = scene.atoms || [];
+    }
+    const info = (window.PVLock && atoms.length) ? PVLock.analyze(atoms, { maeStyle: true, showH: true, lock: { inner: true } }) : { pairs: [], inner: [], outerOf: {}, hidden: [] };
+    const chosen = new Set(flagsOf(it).hide);
+    const dlg = h('div', { class: 'lockdlg', id: 'lockDlg' });
+    const card = h('div', { class: 'card' });
+    card.appendChild(h('h3', { style: 'margin:0 0 6px' }, 'Скрыть тип атомов — «' + (it.t || 'вариант') + '»'));
+    card.appendChild(h('p', { class: 'muted', style: 'margin:0 0 8px' }, 'В редакторе тип виден. Нажмите атом на предпросмотре или в списке — ученику вместо элемента будет «?». Наложенные атомы отмечены.'));
+    const view = h('div', { id: 'lockView' });
+    card.appendChild(view);
+    const list = h('div', { class: 'alist' });
+    const paintList = () => {
+      list.innerHTML = '';
+      const src = atoms.length ? atoms : [];
+      if (!src.length) { list.appendChild(h('p', { class: 'muted' }, 'Список атомов доступен для файлов .mae. Для других форматов откройте предпросмотр, если он загрузился.')); return; }
+      src.forEach(a => {
+        const id = window.PVLock ? PVLock.idOf(a) : (a.serial || a.index + 1);
+        const inner = info.inner && info.inner.indexOf(id) >= 0;
+        const outer = inner && info.outerOf ? info.outerOf[id] : null;
+        const lab = (a.elem || '?') + (a.atom && a.atom !== a.elem ? ' «' + a.atom + '»' : '') + '  №' + id;
+        const inp = h('input', { type: 'checkbox', checked: chosen.has(id), onchange: e => { if (e.target.checked) chosen.add(id); else chosen.delete(id); inp.closest('label').classList.toggle('on', chosen.has(id)); } });
+        list.appendChild(h('label', { class: chosen.has(id) ? 'on' : '', 'data-atom': String(id) }, inp, lab,
+          inner ? h('span', { class: 'ov' }, 'наложен' + (outer ? ' на №' + outer : '')) : null));
+      });
+    };
+    paintList();
+    card.appendChild(list);
+    let mv = null;
+    const close = () => { if (mv && mv.viewer) try { mv.viewer.clear(); } catch (e) { /* */ } dlg.remove(); };
+    const ok = h('button', { type: 'button', class: 'btn pri', onclick: () => {
+      const n = flagsOf(it); n.hide = [...chosen].sort((a, b) => a - b); writeFlags(it, n); close(); rerender();
+    } }, 'Готово');
+    const cancel = h('button', { type: 'button', class: 'btn sm', onclick: close }, 'Отмена');
+    card.appendChild(h('div', { class: 'row' }, ok, cancel, h('span', { class: 'muted grow' }, 'Предпросмотр для учителя: типы видны, атомы выбираются.')));
+    dlg.appendChild(card);
+    dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
+    document.body.appendChild(dlg);
+    try {
+      await ensureViewerLibs();
+      mv = new PV.MolView(view, { msc: '1', mcol: '1', style: 'auto', color: 'auto', h: '1' });
+      if (mv.setLock) mv.setLock(null);
+      mv.load(text, isMae ? 'mae' : 'pdb');
+      mv.onAtomClick = a => {
+        const id = window.PVLock ? PVLock.idOf(a) : (a.serial || a.index + 1);
+        if (chosen.has(id)) chosen.delete(id); else chosen.add(id);
+        paintList();
+        toast((a.elem || '?') + ' №' + id + (chosen.has(id) ? ' — тип скрыт у учеников' : ' — тип снова виден'), 2000);
+      };
+    } catch (e) {
+      view.textContent = 'Предпросмотр недоступен (' + (e.message || e) + '). Можно выбрать атомы в списке.';
+    }
+  }
+
   function partEditor(slot, part, label, rerender) {
     const box = h('div', { class: 'part' }, h('h4', {}, label));
     part.items = part.items || [];
@@ -399,6 +545,11 @@
         h('button', { type: 'button', class: 'btn sm', title: 'Ниже', disabled: i === part.items.length - 1, onclick: () => { part.items.splice(i + 1, 0, part.items.splice(i, 1)[0]); markDirty(); rerender(); } }, '↓'),
         h('button', { type: 'button', class: 'btn sm dang', title: 'Убрать', onclick: () => { part.items.splice(i, 1); markDirty(); rerender(); } }, '✕'));
       box.appendChild(row);
+      const itemLock = h('div', { class: 'item-lock', 'data-item': String(i) });
+      if (!(slot.lock && slot.lock.all)) itemLock.appendChild(lockChecks(it, ['style', 'inner', 'hideOv', 'hideForm'], rerender));
+      else itemLock.appendChild(h('p', { class: 'muted', style: 'margin:0 0 4px' }, 'Общие настройки вида — в блоке «Закрепить вид» у рисунка. Здесь можно только скрыть тип отдельных атомов.'));
+      itemLock.appendChild(hideAtomsLine(it, rerender));
+      box.appendChild(itemLock);
     });
     if (!part.items.length) box.appendChild(h('p', { class: 'muted', style: 'margin:4px 0' }, 'Структур нет.'));
     // добавить
@@ -467,6 +618,11 @@
     const sp = Object.assign({}, slot.params || {});
     ed.append(h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Стиль по умолчанию:'), styleSelect(sp, 'style', () => { if (Object.keys(sp).length) slot.params = sp; else delete slot.params; }),
       h('label', { class: 'row', style: 'margin:0 0 0 12px' }, h('input', { type: 'checkbox', checked: !!slot.hidden, onchange: e => { if (e.target.checked) slot.hidden = true; else delete slot.hidden; markDirty(); rerender(); } }), 'Скрыть от учеников')));
+    const lockBox = h('div', { class: 'lockbox', id: 'lockBox-' + slot.id });
+    lockBox.append(h('h4', {}, 'Закрепить вид'),
+      h('p', { class: 'hint' }, 'Только для учеников. В редакторе и на странице учителя вид открытый: типы видны, атомы выбираются. По умолчанию ничего не закреплено.'));
+    lockBox.appendChild(lockChecks(slot, ['style', 'inner', 'hideOv', 'hideForm', 'all'], rerender));
+    ed.appendChild(lockBox);
     if (task) {
       slot.cond = slot.cond || { items: [] }; slot.ans = slot.ans || { items: [] };
       ed.append(partEditor(slot, slot.cond, 'Условие (структуры на кнопке «Условие»)', rerender), partEditor(slot, slot.ans, 'Ответ (структуры на кнопке «Ответ», скрыты до нажатия)', rerender));
