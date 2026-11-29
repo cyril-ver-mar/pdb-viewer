@@ -290,7 +290,7 @@
   function studentCopy(slot, show) {
     const c = Object.assign({}, slot);
     delete c.hideAnswer;
-    if (show !== true) { delete c.key; if (c.ans) c.ans = { items: [] }; }
+    if (show !== true) { delete c.key; delete c.correct; if (c.ans) c.ans = { items: [] }; }
     return c;
   }
   function plainText(slot, max) {
@@ -337,11 +337,14 @@
     charts.forEach((c, i) => { if (!used.chart.has(i)) addChart(c, i); });
     imgs.forEach((im, i) => { if (!used.img.has(i)) box.appendChild(imgEl(im, (slot.title || '') + ', рисунок ' + (i + 1))); });
     const opt = (slot.options || []).filter(o => o && String(o.t || '').trim());
-    if (opt.length) {
+    const quizOn = !opts.teacher && opts.quiz && (opt.length || (slot.choices || []).length);
+    if (quizOn) renderQuiz(box, slot, opt, opts.quiz);
+    else if (opt.length) {
       const ol = document.createElement('ol'); ol.className = 'it-opts';
       for (const o of opt) {
         const li = document.createElement('li');
         const k = document.createElement('b'); k.textContent = (o.k || '') + ')';
+        if (opts.teacher && (slot.correct || []).includes(o.k)) { li.classList.add('ok'); li.title = 'Правильный ответ'; }
         const t = document.createElement('span'); t.innerHTML = formatNote(o.t);
         li.append(k, ' ', t); ol.appendChild(li);
       }
@@ -383,6 +386,72 @@
     }
     return box;
   }
+  /* Тест как викторина: выбор варианта → «Проверить» → подсветка; «Попробовать снова».
+     q.check === false — ответы скрыты: выбирать можно, проверки нет. Несколько верных букв — можно выбрать несколько. */
+  function renderQuiz(box, slot, opt, q) {
+    const letters = opt.length ? opt.map(o => o.k) : (slot.choices || []);
+    const correct = (slot.correct || []).filter(k => letters.includes(k));
+    const canCheck = q.check !== false && correct.length > 0;
+    const multi = correct.length > 1;
+    const wrap = document.createElement('div'); wrap.className = 'it-quiz' + (opt.length ? '' : ' letters');
+    const help = document.createElement('div'); help.className = 'it-qhelp';
+    help.textContent = multi ? 'Выберите все верные варианты' + (opt.length ? '' : ' (буквы на рисунке)') : 'Выберите вариант ответа' + (opt.length ? '' : ' (буквы на рисунке)');
+    const list = document.createElement(opt.length ? 'ol' : 'div'); list.className = opt.length ? 'it-opts quiz' : 'it-letters';
+    list.setAttribute('role', multi ? 'group' : 'radiogroup'); list.setAttribute('aria-label', 'Варианты ответа');
+    const chosen = new Set(); let checked = false;
+    const btns = [];
+    letters.forEach((k, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'it-opt'; b.dataset.k = k;
+      b.setAttribute('role', multi ? 'checkbox' : 'radio'); b.setAttribute('aria-checked', 'false');
+      const kb = document.createElement('b'); kb.textContent = k + ')';
+      b.appendChild(kb);
+      if (opt.length) { const t = document.createElement('span'); t.className = 'tx'; t.innerHTML = formatNote(opt[i].t); b.append(' ', t); }
+      const mark = document.createElement('span'); mark.className = 'mk'; mark.setAttribute('aria-hidden', 'true'); b.appendChild(mark);
+      b.onclick = () => {
+        if (checked) return;
+        if (multi) { if (chosen.has(k)) chosen.delete(k); else chosen.add(k); }
+        else { chosen.clear(); chosen.add(k); }
+        paint();
+      };
+      btns.push(b);
+      if (opt.length) { const li = document.createElement('li'); li.appendChild(b); list.appendChild(li); } else list.appendChild(b);
+    });
+    const row = document.createElement('div'); row.className = 'it-qrow';
+    const chk = document.createElement('button'); chk.type = 'button'; chk.className = 'it-check'; chk.textContent = 'Проверить';
+    const res = document.createElement('div'); res.className = 'it-qres'; res.setAttribute('aria-live', 'polite');
+    function paint() {
+      for (const b of btns) {
+        const k = b.dataset.k, on = chosen.has(k);
+        b.classList.toggle('sel', on); b.setAttribute('aria-checked', String(on));
+        b.classList.remove('ok', 'bad', 'miss');
+        b.querySelector('.mk').textContent = '';
+        if (checked) {
+          const good = correct.includes(k);
+          if (on && good) { b.classList.add('ok'); b.querySelector('.mk').textContent = '✓'; }
+          else if (on && !good) { b.classList.add('bad'); b.querySelector('.mk').textContent = '✗'; }
+          else if (good) { b.classList.add('miss'); b.querySelector('.mk').textContent = '✓'; }
+        }
+        b.disabled = checked;
+      }
+      chk.disabled = !checked && !chosen.size;
+      chk.textContent = checked ? 'Попробовать снова' : 'Проверить';
+      wrap.classList.toggle('done', checked);
+    }
+    chk.onclick = () => {
+      if (checked) { checked = false; chosen.clear(); res.textContent = ''; res.className = 'it-qres'; paint(); return; }
+      if (!chosen.size) return;
+      checked = true;
+      const right = [...chosen].filter(k => correct.includes(k)).length, wrong = chosen.size - right;
+      const all = right === correct.length && !wrong;
+      res.className = 'it-qres ' + (all ? 'ok' : right && !wrong ? 'part' : 'bad');
+      res.textContent = all ? 'Верно!' : right && !wrong ? 'Верно, но выбраны не все верные варианты' : (multi && right ? 'Есть ошибки — верные варианты отмечены зелёным' : 'Неверно — верный вариант отмечен зелёным');
+      paint();
+    };
+    wrap.append(help, list);
+    if (canCheck) { row.append(chk, res); wrap.appendChild(row); }
+    paint();
+    box.appendChild(wrap);
+  }
   let itemCss = false;
   function ensureItemCss() {
     if (itemCss || typeof document === 'undefined') return; itemCss = true;
@@ -397,6 +466,21 @@
       '.itembody details{margin:10px 0;padding:8px 12px;border-radius:10px;border:1px dashed var(--ui-line,#d6dbe4)}' +
       '.itembody details summary{cursor:pointer;font-weight:700;min-height:28px}.itembody .it-key{border-color:#f59e0b;background:color-mix(in srgb,#f59e0b 8%,transparent)}' +
       '.itembody .it-answer{margin:14px 0 6px}' +
+      '.itembody .it-opts li.ok{outline:2px solid #16a34a}' +
+      '.itembody .it-quiz{margin:8px 0 10px}.itembody .it-qhelp{font-size:13px;color:var(--ui-muted,#5b6475);margin:0 0 6px}' +
+      '.itembody .it-opts.quiz li{padding:0;background:none;display:block}' +
+      '.itembody .it-opt{display:flex;gap:8px;align-items:baseline;width:100%;min-height:44px;padding:10px 12px;border-radius:12px;border:2px solid transparent;background:var(--ui-acc-soft,#e8efff);color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+      '.itembody .it-opt b{flex:none;min-width:1.4em}.itembody .it-opt .tx{flex:1}.itembody .it-opt .mk{flex:none;margin-left:auto;font-weight:800;font-size:18px}' +
+      '.itembody .it-opt.sel{border-color:var(--ui-acc,#2563eb);background:color-mix(in srgb,var(--ui-acc,#2563eb) 16%,transparent)}' +
+      '.itembody .it-opt:disabled{cursor:default;opacity:1;color:inherit}' +
+      '.itembody .it-opt.ok{border-color:#16a34a;background:color-mix(in srgb,#16a34a 18%,transparent)}.itembody .it-opt.ok .mk,.itembody .it-opt.miss .mk{color:#16a34a}' +
+      '.itembody .it-opt.bad{border-color:#dc2626;background:color-mix(in srgb,#dc2626 15%,transparent)}.itembody .it-opt.bad .mk{color:#dc2626}' +
+      '.itembody .it-opt.miss{border-color:#16a34a;border-style:dashed}' +
+      '.itembody .it-letters{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}.itembody .it-letters .it-opt{width:auto;min-width:56px;justify-content:center;font-size:18px}.itembody .it-letters .it-opt .mk{margin-left:4px}' +
+      '.itembody .it-qrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0 4px}' +
+      '.itembody .it-check{min-height:44px;padding:0 20px;border-radius:999px;border:0;background:var(--ui-acc,#2563eb);color:#fff;font:700 16px/1 inherit;font-family:inherit;cursor:pointer}' +
+      '.itembody .it-check:disabled{opacity:.45;cursor:default}.itembody .it-quiz.done .it-check{background:transparent;color:var(--ui-acc,#2563eb);border:2px solid currentColor}' +
+      '.itembody .it-qres{font-weight:700}.itembody .it-qres.ok{color:#15803d}.itembody .it-qres.bad{color:#b91c1c}.itembody .it-qres.part{color:#b45309}' +
       '.itembody .it-ansbtn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:#f59e0b;color:#1f1300;font:700 16px/1 inherit;font-family:inherit;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.15)}' +
       '.itembody .it-ansbtn:focus-visible{outline:3px solid color-mix(in srgb,#f59e0b 55%,#fff);outline-offset:2px}' +
       '.itembody .it-answer.open .it-ansbtn{background:transparent;color:inherit;border:2px solid #f59e0b}' +

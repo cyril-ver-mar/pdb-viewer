@@ -134,6 +134,7 @@ async function run(kind, device, label) {
   ok(`${label} прямая ссылка на рисунок: «← Назад» в главу, «На главную», нет «Разделы»`, s0.bookfig && s0.back === 'book.html?ch=4' && s0.main === './' && !s0.secs && !s0.home, JSON.stringify({ back: s0.back, main: s0.main, secs: s0.secs, home: s0.home }));
   ok(`${label} прямая ссылка: кнопка дерева учебника`, s0.tree && /Супрамолекулярная химия/.test(await p.textContent('#bBookTree')), await p.textContent('#bBookTree'));
   if (SHOTS) await shot(p, 'nav-' + label + '.png');
+  await p.evaluate(() => { if (!document.getElementById('bBookTree').offsetParent && document.documentElement.classList.contains('setopen')) document.getElementById('setClose').click(); }); await p.waitForTimeout(300);
   await p.click('#bBookTree');
   await p.waitForSelector('#sheetBook.open', { timeout: 8000 });
   const tree = await p.evaluate(() => {

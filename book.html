@@ -213,7 +213,7 @@
     const show = PVBook.answersShown(book, ch, slot);
     const bk0 = q.get('bk') || '';
     const ans3D = show && PVBook.partFilled(slot.ans) ? PVBook.figHref(slot.id, bk0) + '&ans=1' : null;
-    PVBook.renderItem(pane, PVBook.studentCopy(slot, show), show ? { answer: { ans3D } } : {});
+    PVBook.renderItem(pane, PVBook.studentCopy(slot, show), show ? { answer: { ans3D }, quiz: { check: true } } : { quiz: { check: false } });
     wrap.appendChild(pane);
     if (PVBook.partFilled(slot.cond) || ans3D) { const a = el('a', 'go3d', 'Открыть 3D-модель'); a.href = PVBook.figHref(slot.id, q.get('bk') || ''); wrap.appendChild(a); }
     const list = (ch[PVBook.SECTIONS[sec].key] || []).filter(PVBook.visibleToStudents);

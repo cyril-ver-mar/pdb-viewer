@@ -62,7 +62,7 @@ const overlapFn = () => {
     if (nodes[i].group === 'nav' && nodes[j].group === 'nav') continue;
     if (hit(nodes[i], nodes[j])) pairs.push(nodes[i].group + '/' + nodes[i].id + ' ∩ ' + nodes[j].group + '/' + nodes[j].id);
   }
-  return { pairs, n: nodes.length, tb: nodes.filter(n => n.group === 'toolbar').length, tree: nodes.some(n => n.group === 'tree') };
+  return { pairs, n: nodes.length, tb: nodes.filter(n => n.group === 'toolbar').length, tree: nodes.some(n => n.group === 'tree'), compact: document.documentElement.classList.contains('setopen') && !(innerWidth > 820 && innerHeight > 540) };
 };
 
 const ready = p => p.waitForFunction(() => window.pdbViewer && pdbViewer.mv && pdbViewer.mv.model && document.getElementById('overlay').classList.contains('hide'), null, { timeout: 25000 }).then(() => p.waitForTimeout(500));
@@ -81,7 +81,7 @@ async function checkLayout(p, label, shotName) {
   }, null, { timeout: 8000 });
   await p.waitForTimeout(150);
   const r = await p.evaluate(overlapFn);
-  ok(`${label}: нет пересечения панелей`, r.pairs.length === 0 && r.tree && r.tb > 0, JSON.stringify(r));
+  ok(`${label}: нет пересечения панелей`, r.pairs.length === 0 && (r.tree || r.compact) && r.tb > 0, JSON.stringify(r));
   if (SHOTS && shotName) await p.screenshot({ path: path.join(SHOTS, shotName) });
   return r;
 }

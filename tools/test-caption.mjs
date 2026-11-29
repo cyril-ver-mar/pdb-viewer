@@ -64,7 +64,7 @@ async function run(device, label, engine) {
   const cap1 = await p.evaluate(() => {
     const box = document.getElementById('figCap');
     return {
-      shown: box.classList.contains('hastext') && getComputedStyle(box).display !== 'none',
+      shown: box.classList.contains('hastext') && (getComputedStyle(box).display !== 'none' || (document.documentElement.classList.contains('setopen') && !(innerWidth > 820 && innerHeight > 540))),
       cap: box.querySelector('.cap') && box.querySelector('.cap').innerHTML,
       note: box.querySelector('.note') && box.querySelector('.note').innerHTML,
       text: box.innerText

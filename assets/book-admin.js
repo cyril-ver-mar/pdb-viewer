@@ -749,8 +749,28 @@
     box.append(h('label', { class: 'f' }, 'Варианты ответа — по одному в строке: «а) …»'),
       h('textarea', { rows: 4, 'data-f': 'options', oninput: e => {
         const opts = e.target.value.split('\n').map(x => x.trim()).filter(Boolean).map((x, i) => { const m = /^([а-яёa-z])\)\s*(.*)$/i.exec(x); return m ? { k: m[1], t: m[2] } : { k: 'абвгдежзик'[i] || String(i + 1), t: x }; });
-        if (opts.length) slot.options = opts; else delete slot.options; markDirty(); later();
+        if (opts.length) slot.options = opts; else delete slot.options; markDirty(); later(); drawCor();
       } }, optText));
+    // правильный ответ теста: ученик выбирает вариант и нажимает «Проверить»
+    const isTest = /^\d+x\d+/.test(slot.id || '');
+    const corBox = h('div', { class: 'row corrow', 'data-f': 'correct' });
+    const drawCor = () => {
+      corBox.innerHTML = '';
+      if (!isTest) return;
+      const letters = (slot.options || []).length ? slot.options.map(o => o.k) : (slot.choices || ['а', 'б', 'в', 'г']);
+      corBox.append(h('span', { class: 'muted' }, 'Правильный ответ (для «Проверить»):'));
+      for (const k of letters) corBox.append(h('label', { class: 'row', style: 'margin:0' }, h('input', { type: 'checkbox', 'data-k': k, checked: (slot.correct || []).includes(k), onchange: e => {
+        const set = new Set((slot.correct || []).filter(x => letters.includes(x)));
+        if (e.target.checked) set.add(k); else set.delete(k);
+        const arr = letters.filter(x => set.has(x));
+        if (arr.length) slot.correct = arr; else delete slot.correct;
+        if (!(slot.options || []).length) slot.choices = letters.slice();
+        markDirty(); later();
+      } }), k));
+      if (!(slot.options || []).length) corBox.append(h('span', { class: 'muted' }, 'варианты на рисунке — у ученика кнопки-буквы'));
+    };
+    drawCor();
+    if (isTest) box.append(corBox);
     box.append(h('label', { class: 'f' }, 'Подсказка (у ученика — свёрнута)'),
       h('textarea', { rows: 2, 'data-f': 'hint', oninput: e => { if (e.target.value.trim()) slot.hint = e.target.value; else delete slot.hint; markDirty(); later(); } }, slot.hint || ''));
     box.append(h('label', { class: 'f' }, 'Ответ из учебника — только для учителя: ученикам не показывается (но файл учебника открытый, это не секрет)'),
