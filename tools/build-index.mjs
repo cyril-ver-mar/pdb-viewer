@@ -134,23 +134,33 @@ function walk(abs, rel) {
 function bookFolder(file, rel) {
   const book = readJson(file, null);
   if (!book || !Array.isArray(book.chapters)) return null;
+  // те же правила, что в assets/book.js
   const partFilled = p => !!(p && ((p.set && String(p.set).trim()) || (p.items || []).some(it => it && it.s)));
-  const visible = s => s && !s.hidden && (s.cond || s.ans ? partFilled(s.cond) || partFilled(s.ans) : partFilled(s));
+  const isTask = s => !!(s && (s.cond || s.ans || /^\d+[txq]\d+/.test(s.id || '')));
+  const hasText = s => !!(s && ((s.text && String(s.text).trim()) || (s.options || []).some(o => o && String(o.t || '').trim()) || (s.imgs || []).length || (s.charts || []).length));
+  const visible = s => s && !s.hidden && (isTask(s) ? partFilled(s.cond) || partFilled(s.ans) || hasText(s) : partFilled(s));
+  const shown = (ch, s) => typeof s.hideAnswer === 'boolean' ? !s.hideAnswer : typeof ch.hideAnswers === 'boolean' ? !ch.hideAnswers : !book.hideAnswers;
+  const plain = (t, max) => { t = String(t || '').replace(/\[\[(img|chart)\d+\]\]/g, ' ').replace(/[_^]\{([^}]*)\}/g, '$1').replace(/\*+/g, '').replace(/\s+/g, ' ').trim(); return t.length > max ? t.slice(0, max - 1).replace(/\s+\S*$/, '') + '…' : t; };
   const base = (rel ? rel + '/' : '') + 'Учебник';
+  // разделы главы: материалы и три раздела заданий (задания только с текстом открываются страницей book.html?item=)
+  const SECS = [['materials', 'Материалы главы'], ['tasks', 'Задачи'], ['tests', 'Тестовые задания'], ['questions', 'Контрольные вопросы и задания']];
   const chapters = book.chapters.map((ch, ci) => {
     const cpath = base + '/Глава ' + ch.n;
-    const sec = (key, slug, title, order) => {
-      const fpath = cpath + '/' + slug;
-      const entries = [].concat(...[].concat(key).map(k => ch[k] || [])).filter(visible).map((s, i) => cleanEntry({
-        slug: s.id, path: fpath + '/' + s.id, title: s.title || s.id, description: s.caption || '', order: i,
-        source: { type: 'fig', id: s.id }
-      }));
+    const sec = (key, title, order) => {
+      const fpath = cpath + '/' + title;
+      const entries = (ch[key] || []).filter(visible).map((s, i) => {
+        const task = isTask(s);
+        const item = task && !(partFilled(s.cond) || (shown(ch, s) && partFilled(s.ans)));
+        return cleanEntry({
+          slug: s.id, path: fpath + '/' + s.id, title: s.title || s.id,
+          description: s.caption || (task ? plain(s.text, 160) : ''), order: i,
+          source: item ? { type: 'fig', id: s.id, item: true } : { type: 'fig', id: s.id }
+        });
+      });
       return { path: fpath, title, description: '', folders: [], entries, order };
     };
-    return {
-      path: cpath, title: 'Глава ' + ch.n + '. ' + (ch.title || ''), description: '', order: ci + 1,
-      folders: [sec('materials', 'Материалы главы', 'Материалы главы', 1), sec(['tasks', 'tests', 'questions'], 'Задачи и тесты', 'Задачи и тесты', 2)], entries: []
-    };
+    const folders = SECS.map(([k, t], i) => sec(k, t, i + 1)).filter((f, i) => i === 0 || f.entries.length);
+    return { path: cpath, title: 'Глава ' + ch.n + '. ' + (ch.title || ''), description: '', order: ci + 1, folders, entries: [] };
   });
   return {
     path: base, title: 'Учебник „' + String(book.title || 'Супрамолекулярная химия').replace(/[«»„“"]/g, '') + '“',

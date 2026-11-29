@@ -74,6 +74,8 @@
     let b = $('base').value.trim();
     if (/\.html?$/.test(b)) b = b.replace(/[^/]+$/, '');
     if (!b.endsWith('/')) b += '/';
+    const src = entry.source || {};
+    if (src.type === 'fig' && src.item) return b + 'book.html?item=' + encodeURIComponent(src.id);
     return b + PV.entryHref(entry.path);
   }
   function draw(canvas, text) {

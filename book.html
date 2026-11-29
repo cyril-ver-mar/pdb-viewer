@@ -93,10 +93,10 @@
   }
   const ICO = { m: '🧪', t: '❓', x: '☑️', q: '💬' };
   const CLS = { m: '', t: ' task', x: ' test', q: ' quest' };
-  function figCard(slot, sec, back) {
+  function figCard(slot, sec, back, show) {
     const task = sec !== 'm';
     const a = el('a', 'card' + CLS[sec]);
-    a.href = PVBook.itemHref(slot, back);
+    a.href = PVBook.itemHref(slot, back, show);
     a.dataset.id = slot.id;
     a.dataset.sec = sec;
     a.appendChild(el('span', 'ico', ICO[sec] || '❓'));
@@ -107,7 +107,9 @@
     let tag = '';
     if (task) {
       const bits = [];
-      if (PVBook.has3D(slot)) bits.push(PVBook.partFilled(slot.cond) ? (PVBook.partFilled(slot.ans) ? '3D: условие и ответ' : '3D-модель') : '3D: ответ');
+      const a3 = show !== false && PVBook.partFilled(slot.ans);
+      if (PVBook.student3D(slot, show)) bits.push(PVBook.partFilled(slot.cond) ? (a3 ? '3D: условие и ответ' : '3D-модель') : '3D: ответ');
+      if (show !== false && PVBook.hasAnswer(slot)) bits.push('есть ответ');
       if ((slot.options || []).length) bits.push('варианты ответа');
       if ((slot.charts || []).length) bits.push('интерактивный график');
       else if ((slot.imgs || []).length) bits.push('с рисунком');
@@ -183,7 +185,7 @@
         const h2 = el('h2', 'sec-h'); h2.id = 'sec-' + k; h2.dataset.sec = k;
         h2.append(PVBook.SECTIONS[k].name, el('span', 'n', String(secs[k].length)));
         const g = el('div', 'grid figs'); g.dataset.sec = k;
-        for (const s of secs[k]) g.appendChild(figCard(s, k, back));
+        for (const s of secs[k]) g.appendChild(figCard(s, k, back, PVBook.answersShown(book, ch, s)));
         wrapT.append(h2, g);
       }
       if (!present.length) wrapT.appendChild(el('div', 'empty', 'Задания к этой главе появятся позже.'));
@@ -208,15 +210,18 @@
     wrap.appendChild(el('h1', '', slot.title || slot.id));
     if (slot.caption) { const c = el('p', 'muted'); c.innerHTML = PVBook.formatNote(slot.caption); wrap.appendChild(c); }
     const pane = el('div', 'pane'); pane.id = 'itemBody';
-    PVBook.renderItem(pane, PVBook.studentCopy(slot));
+    const show = PVBook.answersShown(book, ch, slot);
+    const bk0 = q.get('bk') || '';
+    const ans3D = show && PVBook.partFilled(slot.ans) ? PVBook.figHref(slot.id, bk0) + '&ans=1' : null;
+    PVBook.renderItem(pane, PVBook.studentCopy(slot, show), show ? { answer: { ans3D } } : {});
     wrap.appendChild(pane);
-    if (PVBook.has3D(slot)) { const a = el('a', 'go3d', 'Открыть 3D-модель'); a.href = PVBook.figHref(slot.id, q.get('bk') || ''); wrap.appendChild(a); }
+    if (PVBook.partFilled(slot.cond) || ans3D) { const a = el('a', 'go3d', 'Открыть 3D-модель'); a.href = PVBook.figHref(slot.id, q.get('bk') || ''); wrap.appendChild(a); }
     const list = (ch[PVBook.SECTIONS[sec].key] || []).filter(PVBook.visibleToStudents);
     const i = list.indexOf(slot);
     const bk = q.get('bk') || ('ch=' + ch.n + '&tab=t');
     const pn = el('nav', 'pn'); pn.setAttribute('aria-label', 'Соседние задания');
     const prev = list[i - 1], next = list[i + 1];
-    const mk = (s, txt) => { if (!s) return el('span', '', txt); const a = el('a', '', txt); a.href = PVBook.itemHref(s, bk); return a; };
+    const mk = (s, txt) => { if (!s) return el('span', '', txt); const a = el('a', '', txt); a.href = PVBook.itemHref(s, bk, PVBook.answersShown(book, ch, s)); return a; };
     pn.append(mk(prev, '← ' + (prev ? prev.title : 'Назад')), mk(next, (next ? next.title : 'Дальше') + ' →'));
     wrap.appendChild(pn);
     const all = el('a', 'alltasks', 'Все задания главы ' + ch.n); all.href = backHref; wrap.appendChild(all);

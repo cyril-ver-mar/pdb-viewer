@@ -36,7 +36,9 @@ ok('имена: без «!» — рисунок', N('5-11-2.mae') === '5m11:cond
 ok('имена: файлы в репозитории латиницей', P.repoPath(P.parseName('!т4-3-1.mae')).endsWith('/4x3/test_4-3-1.mae') && P.repoPath(P.parseName('!в4-3-1.mae')).endsWith('/4q3/q_4-3-1.mae') && P.repoPath(P.parseName('!4-3-1.mae')).endsWith('/4t3/task_4-3-1.mae'));
 
 // фикстура: тест 1.3 с 3D-структурой (условие) — проверка задания «текст + 3D»
-const FIX = (() => { const b = JSON.parse(JSON.stringify(REAL)); b.chapters[0].tests[2].cond = { items: [{ t: '18-краун-6', s: 'pdb:structures/_supra/crown/complexes/6.sdf' }] }; return JSON.stringify(b); })();
+// фикстура: тест 1.3 с 3D-структурами (условие и ответ) — проверка задания «текст + 3D»
+const fixBook = () => { const b = JSON.parse(JSON.stringify(REAL)); Object.assign(b.chapters[0].tests[2], { cond: { items: [{ t: '18-краун-6', s: 'pdb:structures/_supra/crown/complexes/6.sdf' }] }, ans: { items: [{ t: '18-краун-6 · K⁺', s: 'pdb:structures/_supra/crown/complexes/6-K.sdf' }] } }); return b; };
+const FIX = JSON.stringify(fixBook());
 const KEYTXT = REAL.chapters[0].tests[5].key.text.slice(0, 40);
 const ready = p => p.waitForFunction(() => window.pdbViewer && pdbViewer.mv && pdbViewer.mv.model && document.getElementById('overlay').classList.contains('hide'), null, { timeout: 25000 }).then(() => p.waitForTimeout(400));
 const noHScroll = p => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
@@ -65,14 +67,25 @@ async function run(device, label, br) {
   const secTop = await p.$eval('#sec-x', e => e.getBoundingClientRect().top);
   ok(`[${label}] переход к разделу: заголовок не под шапкой`, secTop >= 40 && secTop < 200, String(secTop));
   // ответ нигде на странице ученика
-  ok(`[${label}] ответы из учебника не попадают на страницу ученика`, !(await p.content()).includes(KEYTXT));
+  ok(`[${label}] список заданий: текста ответов на странице нет`, !(await p.content()).includes(KEYTXT));
 
   // 2. тестовое задание только с текстом: варианты, подсказка, без ответа
   await p.click('#taskSecs .card[data-id="1x6"]');
   await p.waitForSelector('#itemBody');
-  const it = await p.evaluate(() => ({ h1: document.querySelector('#item h1').textContent, opts: [...document.querySelectorAll('#itemBody .it-opts li')].map(li => li.textContent), hint: !!document.querySelector('#itemBody .it-hint'), key: !!document.querySelector('.it-key'), back: document.getElementById('bBack').getAttribute('href'), img: document.querySelectorAll('#itemBody .it-img img').length, url: location.search }));
+  const it = await p.evaluate(() => ({ h1: document.querySelector('#item h1').textContent, opts: [...document.querySelectorAll('#itemBody .it-opts li')].map(li => li.textContent), hint: !!document.querySelector('#itemBody .it-hint'), key: !!document.querySelector('.it-key'), back: document.getElementById('bBack').getAttribute('href'), img: document.querySelectorAll('#itemBody > .it-img img').length, url: location.search }));
   ok(`[${label}] тест 1.6: отдельная страница, 4 варианта а–г, рисунок`, it.h1 === 'Тестовое задание 1.6' && it.opts.length === 4 && it.opts.map(t => t[0]).join('') === 'абвг' && it.img === 1, JSON.stringify(it).slice(0, 300));
-  ok(`[${label}] тест 1.6: «← Назад» — во вкладку заданий главы, ответа нет`, it.back === 'book.html?ch=1&tab=t' && !it.key && !(await p.content()).includes(KEYTXT), it.back);
+  ok(`[${label}] тест 1.6: «← Назад» — во вкладку заданий главы, ответ закрыт`, it.back === 'book.html?ch=1&tab=t' && !it.key && await p.locator('#itemBody .it-anspanel[hidden]').count() === 1 && !(await p.locator('#itemBody .it-anspanel').isVisible()), it.back);
+  // кнопка «Ответ»
+  const ab = await p.$eval('#itemBody .it-ansbtn', b => ({ t: b.textContent, h: b.getBoundingClientRect().height, exp: b.getAttribute('aria-expanded') }));
+  ok(`[${label}] тест 1.6: кнопка «Ответ» (≥ 44 px), ответ скрыт`, /Ответ/.test(ab.t) && ab.h >= 43 && ab.exp === 'false', JSON.stringify(ab));
+  if (label === 'iphone') { await p.evaluate(() => document.querySelector('#itemBody .it-ansbtn').scrollIntoView({ block: 'center' })); await shot(p, 'answer-closed-test-iphone.png'); }
+  await p.click('#itemBody .it-ansbtn');
+  const ao = await p.evaluate(() => ({ vis: !document.querySelector('#itemBody .it-anspanel').hidden, t: document.querySelector('#itemBody .it-anspanel').textContent, b: document.querySelector('#itemBody .it-ansbtn').textContent, exp: document.querySelector('#itemBody .it-ansbtn').getAttribute('aria-expanded') }));
+  ok(`[${label}] тест 1.6: «Ответ» раскрывает текст ответа из учебника`, ao.vis && ao.t.includes(KEYTXT.slice(0, 30)) && /Скрыть ответ/.test(ao.b) && ao.exp === 'true', ao.t.slice(0, 80));
+  ok(`[${label}] тест 1.6: с открытым ответом без горизонтальной прокрутки`, await noHScroll(p));
+  if (label === 'iphone') { await p.evaluate(() => document.querySelector('#itemBody .it-ansbtn').scrollIntoView({ block: 'start' })); await p.evaluate(() => scrollBy(0, -80)); await shot(p, 'answer-open-test-iphone.png'); }
+  await p.click('#itemBody .it-ansbtn');
+  ok(`[${label}] тест 1.6: повторное нажатие прячет ответ`, await p.$eval('#itemBody .it-anspanel', e => e.hidden));
   ok(`[${label}] тест 1.6: без горизонтальной прокрутки`, await noHScroll(p));
   if (label !== 'pixel') await shot(p, `tasks-test-${label}.png`);
   await p.click('.pn a >> nth=1'); await p.waitForSelector('#item[data-id="1x7"]');
@@ -84,9 +97,16 @@ async function run(device, label, br) {
 
   // 3. задача
   await p.goto(BASE + 'book.html?item=1t2&bk=' + encodeURIComponent('ch=1&tab=t'), { waitUntil: 'load' }); await p.waitForSelector('#itemBody');
-  const t12 = await p.evaluate(() => ({ ps: [...document.querySelectorAll('#itemBody > p')].map(e => e.textContent), img: document.querySelectorAll('#itemBody .it-img img').length }));
+  const t12 = await p.evaluate(() => ({ ps: [...document.querySelectorAll('#itemBody > p')].map(e => e.textContent), img: document.querySelectorAll('#itemBody > .it-img img').length }));
   ok(`[${label}] задача 1.2: абзацы а/б/в и схема равновесий`, t12.ps.length === 4 && /^а\. /.test(t12.ps[1]) && /соотношениями 1 : 1 \(HG\)/.test(t12.ps[1]) && t12.img === 1, JSON.stringify(t12).slice(0, 200));
   if (label !== 'pixel') await shot(p, `tasks-problem-${label}.png`);
+  await p.goto(BASE + 'book.html?item=1t1&bk=' + encodeURIComponent('ch=1&tab=t'), { waitUntil: 'load' }); await p.waitForSelector('#itemBody .it-ansbtn');
+  await p.click('#itemBody .it-ansbtn');
+  const pa = await p.$eval('#itemBody .it-anspanel', e => ({ vis: !e.hidden, t: e.textContent, html: e.innerHTML, imgs: e.querySelectorAll('.it-img img').length }));
+  ok(`[${label}] задача 1.1: ответ «Ka = 4762 M–1» и картинка из учебника`, pa.vis && /4762/.test(pa.t) && pa.imgs === 1, pa.t.slice(0, 60) + ' imgs=' + pa.imgs);
+  if (label === 'iphone') { await p.evaluate(() => { document.querySelector('#itemBody .it-ansbtn').scrollIntoView({ block: 'start' }); scrollBy(0, -80); }); await shot(p, 'answer-open-problem-iphone.png'); }
+  await p.goto(BASE + 'book.html?item=1q1', { waitUntil: 'load' }); await p.waitForSelector('#itemBody');
+  ok(`[${label}] вопрос 1.1 без ответа в учебнике — кнопки «Ответ» нет`, await p.locator('.it-ansbtn').count() === 0);
 
   // 4. график изотерм в тесте 1.2
   await p.goto(BASE + 'book.html?item=1x2', { waitUntil: 'load' }); await p.waitForSelector('#itemBody .pvchart svg');
@@ -112,7 +132,7 @@ async function run(device, label, br) {
   await p.$eval('#itemBody .pvc-h0 input', r => { r.value = '1'; r.dispatchEvent(new Event('input')); });
   const h0 = await p.$eval('#itemBody .pvc-title', e => e.textContent);
   ok(`[${label}] изотермы: ползунок H₀`, /H₀ = 10 мМ/.test(h0), h0);
-  ok(`[${label}] изотермы: правильный вариант не раскрыт`, !(await p.content()).includes(REAL.chapters[0].tests[1].key.text.slice(0, 40)) && ch.w <= (device.viewport ? device.viewport.width : 1280));
+  ok(`[${label}] изотермы: правильный вариант не раскрыт без нажатия «Ответ»`, await p.$eval('#itemBody .it-anspanel', e => e.hidden) && !(await p.locator('#itemBody .it-anspanel').isVisible()) && ch.w <= (device.viewport ? device.viewport.width : 1280));
   ok(`[${label}] изотермы: без горизонтальной прокрутки`, await noHScroll(p));
 
   // 5. задание с 3D: текст в панели задачи
@@ -122,7 +142,15 @@ async function run(device, label, br) {
   await p.click('#taskSecs .card[data-id="1x3"]');
   await ready(p);
   const v = await p.evaluate(() => ({ t: (document.getElementById('taskText') || {}).textContent || '', opts: document.querySelectorAll('#taskText .it-opts li').length, key: !!document.querySelector('#taskText .it-key'), back: (document.getElementById('bBack') || {}).getAttribute ? document.getElementById('bBack').getAttribute('href') : '' }));
-  ok(`[${label}] тест 1.3 в 3D: текст и варианты в панели, без ответа`, /аминокислот/.test(v.t) && v.opts === 4 && !v.key, JSON.stringify(v).slice(0, 200));
+  ok(`[${label}] тест 1.3 в 3D: текст и варианты в панели, ответ закрыт`, /аминокислот/.test(v.t) && v.opts === 4 && !v.key && await p.$eval('#taskText .it-anspanel', e => e.hidden), JSON.stringify(v).slice(0, 200));
+  await p.evaluate(() => { const b = document.querySelector('#taskText .it-ansbtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
+  await p.waitForTimeout(150);
+  const va = await p.evaluate(() => ({ vis: !document.querySelector('#taskText .it-anspanel').hidden, a3: !!document.querySelector('#taskText .it-ans3d'), on: document.getElementById('bAns').classList.contains('on') }));
+  ok(`[${label}] 3D: «Ответ» в панели — текст ответа и «Открыть 3D-модель ответа»`, va.vis && va.a3 && !va.on, JSON.stringify(va));
+  if (label === 'iphone') await shot(p, 'answer-open-3d-iphone.png');
+  await p.evaluate(() => document.querySelector('#taskText .it-ans3d').click());
+  await p.waitForFunction(() => document.getElementById('bAns').classList.contains('on'), null, { timeout: 10000 }).catch(() => {});
+  ok(`[${label}] 3D: «Открыть 3D-модель ответа» переключает на «Ответ»`, await p.evaluate(() => document.getElementById('bAns').classList.contains('on')));
   if (label !== 'pixel') {
     await p.evaluate(() => { const b = document.getElementById('bTask') || document.querySelector('[data-sheet="sheetTask"]'); if (b && !document.querySelector('#sheetTask.open')) b.click(); });
     await p.waitForTimeout(300);
@@ -161,6 +189,20 @@ async function run(device, label, br) {
     ok(`[${label}] редактор: у задания можно добавить 3D (условие и ответ)`, parts === 2, String(parts));
     if (label === 'desk') { await a.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('.slot[data-id="1x2"]').scrollIntoView({ block: 'start' }); scrollBy(0, -10); }); await a.waitForTimeout(200); await shot(a, 'tasks-editor-desk.png'); }
     if (label === 'iphone') { await a.evaluate(() => { document.querySelector('.slot[data-id="1x2"] .itemed').scrollIntoView({ block: 'start' }); }); await a.waitForTimeout(200); await shot(a, 'tasks-editor-iphone.png'); }
+    // скрыть ответы: весь учебник / глава / задание
+    ok(`[${label}] редактор: «Скрыть ответы» выключено по умолчанию`, await a.$eval('#hideAnswers', e => !e.checked) && await a.$eval('#chAnswers', e => e.value === ''));
+    await a.check('#hideAnswers');
+    const hb = await a.evaluate(() => ({ g: bookAdmin.book.hideAnswers, info: document.getElementById('chAnswersInfo').textContent, badge: document.querySelector('.slot[data-id="1x1"] .badge').textContent }));
+    ok(`[${label}] редактор: «Скрыть ответы» для всего учебника`, hb.g === true && /не видят/.test(hb.info) && /ответ скрыт/.test(hb.badge), JSON.stringify(hb));
+    await a.selectOption('#chAnswers', 'show');
+    ok(`[${label}] редактор: в главе 1 ответы показываются (исключение)`, await a.evaluate(() => bookAdmin.book.chapters[0].hideAnswers === false && /видят ответы/.test(document.getElementById('chAnswersInfo').textContent)));
+    await a.click('.slot[data-id="1x2"] [data-act=edit]').catch(() => {});
+    if (!(await a.locator('.slot[data-id="1x2"].open').count())) await a.click('.slot[data-id="1x2"] [data-act=edit]');
+    await a.selectOption('.slot[data-id="1x2"] select[data-f=hideAnswer]', 'hide');
+    ok(`[${label}] редактор: у теста 1.2 ответ скрыт отдельно`, await a.evaluate(() => bookAdmin.book.chapters[0].tests[1].hideAnswer === true));
+    if (label === 'desk') { await a.evaluate(() => { document.getElementById('ansBox').scrollIntoView({ block: 'start' }); scrollBy(0, -70); }); await a.waitForTimeout(200); await shot(a, 'answer-editor-desk.png'); }
+    if (label === 'iphone') { await a.evaluate(() => { document.getElementById('ansBox').scrollIntoView({ block: 'start' }); scrollBy(0, -70); }); await a.waitForTimeout(200); await shot(a, 'answer-editor-iphone.png'); }
+    SAVED = await a.evaluate(() => JSON.stringify(bookAdmin.book, null, 1));
     await a.click('#secTabs [data-sec="q"]');
     await a.click('#bAdd');
     await a.waitForSelector('.slot[data-id="1q10"].open');
@@ -173,7 +215,65 @@ async function run(device, label, br) {
   await ctx.close();
 }
 
+let SAVED = null;
+// ученик с сохранённым из редактора book.json (скрытые ответы) и каталог
+async function runHide(device, label, br) {
+  const mk = async (body) => {
+    const ctx = await br.newContext((({ defaultBrowserType, ...d }) => d)(device));
+    await ctx.route('**/structures/_book/book.json*', route => route.fulfill({ status: 200, contentType: 'application/json', body }));
+    return ctx;
+  };
+  const btn = async (p, url) => { await p.goto(BASE + url, { waitUntil: 'load' }); await p.waitForSelector('#itemBody'); return p.locator('#itemBody .it-ansbtn').count(); };
+  // 1) весь учебник скрыт
+  { const b = fixBook(); b.hideAnswers = true; const ctx = await mk(JSON.stringify(b)); const p = await ctx.newPage();
+    ok(`[${label}] скрыто во всём учебнике: нет кнопки у теста 1.6 и задачи 2.1`, await btn(p, 'book.html?item=1x6') === 0 && await btn(p, 'book.html?item=2t1') === 0);
+    await p.goto(BASE + 'book.html?ch=1&tab=t', { waitUntil: 'load' }); await p.waitForSelector('#taskSecs .card');
+    ok(`[${label}] скрыто: в карточках нет «есть ответ»`, !(await p.textContent('#taskSecs')).includes('есть ответ'));
+    await p.goto(BASE + 'index.html?fig=1x3&ans=1', { waitUntil: 'load' }); await ready(p);
+    const v = await p.evaluate(() => ({ bAns: !document.getElementById('bAns').classList.contains('hidden'), btn: !!document.querySelector('#taskText .it-ansbtn'), part: document.getElementById('bCond').classList.contains('on') }));
+    ok(`[${label}] скрыто: в 3D нет «Ответ» (ни в панели, ни внизу), &ans=1 не действует`, !v.bAns && !v.btn && v.part, JSON.stringify(v));
+    await ctx.close(); }
+  // 2) сохранённый редактором book.json: учебник скрыт, глава 1 показана, тест 1.2 скрыт
+  if (SAVED) { const ctx = await mk(SAVED); const p = await ctx.newPage();
+    const r = [await btn(p, 'book.html?item=1x6'), await btn(p, 'book.html?item=1x2'), await btn(p, 'book.html?item=2x1')];
+    ok(`[${label}] из редактора: глава 1 — есть «Ответ», тест 1.2 — нет, глава 2 — нет`, r.join() === '1,0,0', r.join());
+    await ctx.close(); }
+  // 3) по умолчанию + &ans=1 в 3D открывает ответ
+  { const ctx = await mk(FIX); const p = await ctx.newPage();
+    await p.goto(BASE + 'index.html?fig=1x3&ans=1', { waitUntil: 'load' }); await ready(p);
+    ok(`[${label}] «Открыть 3D-модель ответа» со страницы задания (&ans=1) открывает ответ`, await p.evaluate(() => document.getElementById('bAns').classList.contains('on')));
+    await p.goto(BASE + 'book.html?item=1x3', { waitUntil: 'load' }); await p.waitForSelector('#itemBody .it-ansbtn'); await p.click('#itemBody .it-ansbtn');
+    const h = await p.$eval('#itemBody .it-ans3d', a => a.getAttribute('href'));
+    ok(`[${label}] страница задания с 3D-ответом: ссылка на 3D-модель ответа`, /^index\.html\?fig=1x3.*&ans=1$/.test(h), h);
+    // 4) каталог: три раздела, все задания, текст → страница задания, назад в папку
+    const cards = () => p.$$eval('#cards .card', els => els.map(a => a.querySelector('b').textContent.replace(/^📁 /, '')));
+    await p.goto(BASE + '?folder=' + encodeURIComponent('Супрамолекулярная химия/Учебник/Глава 1'), { waitUntil: 'load' });
+    await p.waitForSelector('#cards .card');
+    const f = await cards();
+    ok(`[${label}] каталог, глава 1: «Материалы главы», «Задачи», «Тестовые задания», «Контрольные вопросы и задания»`, f.join('|') === 'Материалы главы|Задачи|Тестовые задания|Контрольные вопросы и задания', f.join('|'));
+    if (label !== 'pixel') await shot(p, `catalog-tasks-${label}.png`);
+    await p.locator('#cards button.card', { hasText: 'Тестовые задания' }).first().click(); await p.waitForTimeout(300);
+    const t = await p.$$eval('#cards a.card', els => els.map(a => [a.querySelector('b').textContent, a.getAttribute('href'), (a.querySelector('.tag') || {}).textContent]));
+    ok(`[${label}] каталог: все 10 тестовых заданий (только текст) → страница задания`, t.length === 10 && t.every(x => /^book\.html\?item=1x\d+&bk=folder%3D/.test(x[1])) && /Тестовое задание учебника/.test(t[0][2]), t.slice(0, 3).map(x => x.join(' ')).join(' | '));
+    const crumbs = await p.$$eval('#crumbs button', els => els.map(b => b.textContent));
+    ok(`[${label}] каталог: хлебные крошки до раздела`, crumbs.length >= 4 && /Тестовые задания/.test(crumbs.join('/') + (await p.textContent('#crumbs'))), crumbs.join(' / '));
+    if (label !== 'pixel') await shot(p, `catalog-tests-${label}.png`);
+    await p.click('#cards a.card >> nth=0'); await p.waitForSelector('#itemBody');
+    const back = await p.$eval('#bBack', a => a.getAttribute('href'));
+    ok(`[${label}] каталог → тест 1.1 → «← Назад» в папку каталога`, back === './?folder=' + encodeURIComponent('Супрамолекулярная химия/Учебник/Глава 1/Тестовые задания'), back);
+    await p.click('#bBack'); await p.waitForSelector('#cards a.card');
+    ok(`[${label}] назад: снова список тестовых заданий`, (await p.$$eval('#cards a.card', e => e.length)) === 10);
+    await p.goto(BASE + '?folder=', { waitUntil: 'load' }); await p.waitForSelector('#qSearch');
+    await p.fill('#qSearch', 'изотерму связывания'); await p.waitForTimeout(300);
+    const hits = await p.$$eval('#cards a.card', els => els.map(a => a.getAttribute('href')));
+    ok(`[${label}] поиск по каталогу находит текстовые задания`, hits.some(h => /item=1x2/.test(h)), hits.join(' '));
+    await ctx.close(); }
+}
+
 await run({ viewport: { width: 1280, height: 800 } }, 'desk', chrome);
+await runHide({ viewport: { width: 1280, height: 800 } }, 'desk', chrome);
+await runHide(devices['Pixel 7'], 'pixel', chrome);
+if (wk) await runHide(devices['iPhone 13'], 'iphone', wk);
 await run(devices['Pixel 7'], 'pixel', chrome);
 if (wk) await run(devices['iPhone 13'], 'iphone', wk);
 else await run(devices['iPhone 13'], 'iphone', chrome);

@@ -41,6 +41,18 @@
     return isTask(slot) ? (has3D(slot) || hasText(slot)) : partFilled(slot);
   }
   function visibleToStudents(slot) { return filled(slot) && !slot.hidden; }
+  // ответ к заданию: текст/картинки из учебника (key) или 3D-часть «Ответ»
+  function hasKey(slot) { return !!(slot && slot.key && ((slot.key.text && String(slot.key.text).trim()) || (slot.key.imgs || []).length)); }
+  function hasAnswer(slot) { return hasKey(slot) || (isTask(slot) && partFilled(slot.ans)); }
+  // показывать ли ученикам ответ: настройка задания (hideAnswer) → главы (hideAnswers) → всего учебника (hideAnswers).
+  // По умолчанию ответы показываются. Это только интерфейс: book.json открытый.
+  function answersShown(book, ch, slot) {
+    if (slot && typeof slot.hideAnswer === 'boolean') return !slot.hideAnswer;
+    if (ch && typeof ch.hideAnswers === 'boolean') return !ch.hideAnswers;
+    return !(book && book.hideAnswers);
+  }
+  // есть ли у ученика 3D: условие или (если ответы видны) ответ
+  function student3D(slot, show) { return isTask(slot) ? (partFilled(slot.cond) || (show !== false && partFilled(slot.ans))) : partFilled(slot); }
   function findSlot(book, id) {
     for (const ch of book.chapters || []) {
       for (const sec of ALL_SECS) {
@@ -55,8 +67,8 @@
     return 'index.html?fig=' + encodeURIComponent(id) + (back ? '&bk=' + encodeURIComponent(back) : '');
   }
   // задание без структур — отдельная страница с текстом; со структурами — просмотрщик
-  function itemHref(slot, back) {
-    if (isTask(slot) && !has3D(slot)) return 'book.html?item=' + encodeURIComponent(slot.id) + (back ? '&bk=' + encodeURIComponent(back) : '');
+  function itemHref(slot, back, show) {
+    if (isTask(slot) && !student3D(slot, show)) return 'book.html?item=' + encodeURIComponent(slot.id) + (back ? '&bk=' + encodeURIComponent(back) : '');
     return figHref(slot.id, back);
   }
   function bookHref(ch, tab, all) {
@@ -69,6 +81,9 @@
   // «bk» из ссылки рисунка: только адрес страницы учебника, ничего другого
   function safeBack(bk) {
     const s = String(bk || '');
+    // назад в папку каталога (задание открыто из каталога index.html)
+    const fm = /^folder=([^<>"']{1,300})$/.exec(s);
+    if (fm) return './?folder=' + encodeURIComponent(fm[1]);
     if (!s || !/^(ch=\d{1,2})?(&?tab=[mt])?(&?all=1)?$/.test(s)) return '';
     return 'book.html' + (s ? '?' + s.replace(/^&/, '') : '');
   }
@@ -118,7 +133,8 @@
     if (!hit) throw new Error('Рисунок «' + id + '» не найден в учебнике.');
     const slot = hit.slot;
     if (!filled(slot)) throw new Error('Этот рисунок пока не готов.');
-    if (isTask(slot) && !has3D(slot)) { const e = new Error('Это задание без 3D-модели.'); e.textOnly = slot.id; throw e; }
+    const show = answersShown(book, hit.chapter, slot);
+    if (isTask(slot) && !student3D(slot, show)) { const e = new Error('Это задание без 3D-модели.'); e.textOnly = slot.id; throw e; }
     const meta = { id: slot.id, chapter: hit.chapter.n, sec: hit.sec };
     let def;
     if (!isTask(slot)) {
@@ -134,7 +150,7 @@
       let keepAny = false;
       for (const [k, name] of [['c', 'Условие'], ['a', 'Ответ']]) {
         const p = k === 'c' ? slot.cond : slot.ans;
-        if (!partFilled(p)) continue;
+        if (!partFilled(p) || (k === 'a' && !show)) continue;
         const d = await partDef(p, k + '_', name);
         const x = prefixed(d, k + '_', k);
         controls[0].options.push({ v: k, t: name });
@@ -146,7 +162,7 @@
       def = {
         title: slot.title || '', description: slot.caption || '', controls, items, default: dflt,
         keep: false, params: Object.assign({}, slot.params || {}), lock: slot.lock || null,
-        task: { text: slot.text || '', slot: studentCopy(slot), sec: hit.sec, hasCond: parts.includes('c'), hasAns: parts.includes('a') }
+        task: { text: slot.text || '', slot: studentCopy(slot, show), sec: hit.sec, showAns: show, hasCond: parts.includes('c'), hasAns: parts.includes('a'), hasKey: show && hasKey(slot) }
       };
     }
     def.figure = meta;
@@ -255,7 +271,7 @@
         ul.className = 'bfigs';
         for (const slot of list) {
           const a = document.createElement('a');
-          a.href = itemHref(slot, 'ch=' + ch.n + (sec !== 'm' ? '&tab=t' : ''));
+          a.href = itemHref(slot, 'ch=' + ch.n + (sec !== 'm' ? '&tab=t' : ''), answersShown(book, ch, slot));
           a.dataset.id = slot.id;
           a.textContent = slot.title || slot.id;
           if (slot.id === curId) { a.className = 'cur'; a.setAttribute('aria-current', 'page'); }
@@ -270,9 +286,11 @@
 
   // ---------- текст задания (задача / тест / вопрос) ----------
   // ученикам — без ответа из учебника (key)
-  function studentCopy(slot) {
+  // копия для ученика: без ответа, если ответы скрыты (show !== true)
+  function studentCopy(slot, show) {
     const c = Object.assign({}, slot);
-    delete c.key;
+    delete c.hideAnswer;
+    if (show !== true) { delete c.key; if (c.ans) c.ans = { items: [] }; }
     return c;
   }
   function plainText(slot, max) {
@@ -289,7 +307,8 @@
     a.appendChild(img);
     return a;
   }
-  /* Рисует задание в box. opts: { teacher: true } — показать ответ из учебника (только редактор). */
+  /* Рисует задание в box. opts: { teacher: true } — ответ из учебника раскрыт блоком (редактор);
+     { answer: { ans3D: 'ссылка' | функция } } — у ученика кнопка «Ответ» (текст, картинки и, если есть, 3D-модель ответа). */
   function renderItem(box, slot, opts) {
     opts = opts || {};
     box.innerHTML = '';
@@ -335,6 +354,25 @@
       for (const t of String(slot.hint).replace(/^Подсказка:\s*/i, '').split(/\n+/).filter(x => x.trim())) { const p = document.createElement('p'); p.innerHTML = formatNote(t); d.appendChild(p); }
       box.appendChild(d);
     }
+    if (!opts.teacher && opts.answer && (hasKey(slot) || opts.answer.ans3D)) {
+      const wrap = document.createElement('div'); wrap.className = 'it-answer';
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'it-ansbtn'; btn.setAttribute('aria-expanded', 'false');
+      const panel = document.createElement('div'); panel.className = 'it-anspanel'; panel.hidden = true;
+      panel.id = 'ans-' + String(slot.id || 'x').replace(/[^\w-]/g, ''); btn.setAttribute('aria-controls', panel.id);
+      const label = () => { btn.innerHTML = '<span class="ic" aria-hidden="true">' + (panel.hidden ? '💡' : '✕') + '</span>' + (panel.hidden ? 'Ответ' : 'Скрыть ответ'); };
+      if (hasKey(slot)) {
+        for (const p of String(slot.key.text || '').split(/\n+/).filter(x => x.trim())) { const e = document.createElement('p'); e.innerHTML = formatNote(p); panel.appendChild(e); }
+        (slot.key.imgs || []).forEach((im, i) => panel.appendChild(imgEl(im, (slot.title || '') + ', ответ' + (slot.key.imgs.length > 1 ? ', рисунок ' + (i + 1) : ''))));
+      }
+      if (opts.answer.ans3D) {
+        const a = document.createElement('a'); a.className = 'it-ans3d'; a.textContent = 'Открыть 3D-модель ответа';
+        if (typeof opts.answer.ans3D === 'function') { a.href = '#'; a.onclick = e => { e.preventDefault(); opts.answer.ans3D(); }; } else a.href = opts.answer.ans3D;
+        panel.appendChild(a);
+      }
+      btn.onclick = () => { panel.hidden = !panel.hidden; btn.setAttribute('aria-expanded', String(!panel.hidden)); wrap.classList.toggle('open', !panel.hidden); label(); };
+      label();
+      wrap.append(btn, panel); box.appendChild(wrap);
+    }
     if (opts.teacher && slot.key && ((slot.key.text && slot.key.text.trim()) || (slot.key.imgs || []).length)) {
       const d = document.createElement('details'); d.className = 'it-key';
       const s2 = document.createElement('summary'); s2.textContent = 'Ответ из учебника (видит только учитель)';
@@ -357,10 +395,18 @@
       '.itembody .it-opts li{padding:8px 12px;border-radius:10px;background:var(--ui-acc-soft,#e8efff);display:flex;gap:6px;align-items:baseline}' +
       '.itembody .it-opts li b{flex:none;min-width:1.4em}' +
       '.itembody details{margin:10px 0;padding:8px 12px;border-radius:10px;border:1px dashed var(--ui-line,#d6dbe4)}' +
-      '.itembody details summary{cursor:pointer;font-weight:700;min-height:28px}.itembody .it-key{border-color:#f59e0b;background:color-mix(in srgb,#f59e0b 8%,transparent)}';
+      '.itembody details summary{cursor:pointer;font-weight:700;min-height:28px}.itembody .it-key{border-color:#f59e0b;background:color-mix(in srgb,#f59e0b 8%,transparent)}' +
+      '.itembody .it-answer{margin:14px 0 6px}' +
+      '.itembody .it-ansbtn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:#f59e0b;color:#1f1300;font:700 16px/1 inherit;font-family:inherit;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.15)}' +
+      '.itembody .it-ansbtn:focus-visible{outline:3px solid color-mix(in srgb,#f59e0b 55%,#fff);outline-offset:2px}' +
+      '.itembody .it-answer.open .it-ansbtn{background:transparent;color:inherit;border:2px solid #f59e0b}' +
+      '.itembody .it-ansbtn .ic{font-size:18px;line-height:1}' +
+      '.itembody .it-anspanel{margin-top:10px;padding:10px 14px;border-radius:12px;border-left:4px solid #f59e0b;background:color-mix(in srgb,#f59e0b 10%,transparent)}' +
+      '.itembody .it-anspanel p:last-child{margin-bottom:0}' +
+      '.itembody .it-ans3d{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;padding:0 16px;border-radius:12px;background:var(--ui-acc,#2563eb);color:#fff;font-weight:700;text-decoration:none}';
     document.head.appendChild(st);
   }
   function renderItemStyled(box, slot, opts) { ensureItemCss(); return renderItem(box, slot, opts); }
 
-  window.PVBook = { BOOK_PATH, SECTIONS, TASK_SECS, ALL_SECS, TAB_NAMES, CHAPTERS, loadBook, filled, partFilled, isTask, has3D, hasText, visibleToStudents, findSlot, figHref, itemHref, bookHref, safeBack, countItems, figureDef, newSlot, nextSeq, emptyBook, figMeta, studentBack, renderTree, formatNote, renderItem: renderItemStyled, plainText, studentCopy };
+  window.PVBook = { BOOK_PATH, SECTIONS, TASK_SECS, ALL_SECS, TAB_NAMES, CHAPTERS, loadBook, filled, partFilled, isTask, has3D, hasText, visibleToStudents, findSlot, figHref, itemHref, hasKey, hasAnswer, answersShown, student3D, bookHref, safeBack, countItems, figureDef, newSlot, nextSeq, emptyBook, figMeta, studentBack, renderTree, formatNote, renderItem: renderItemStyled, plainText, studentCopy };
 })();

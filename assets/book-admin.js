@@ -223,7 +223,7 @@
   function badge(slot) {
     if (!B.filled(slot)) return 'пусто — ученики не видят';
     const hid = slot.hidden ? ' · скрыт' : '';
-    if (B.isTask(slot)) return (B.hasText(slot) ? 'текст' + ((slot.imgs || []).length ? ' + рис.' : '') + ((slot.charts || []).length ? ' + график' : '') : 'без текста') + ' · 3D: ' + (B.has3D(slot) ? 'условие ' + (partCount(slot.cond) || '—') + ', ответ ' + (partCount(slot.ans) || '—') : 'нет') + hid;
+    if (B.isTask(slot)) return (B.hasAnswer(slot) && !B.answersShown(book, chapter(), slot) ? 'ответ скрыт · ' : '') + (B.hasText(slot) ? 'текст' + ((slot.imgs || []).length ? ' + рис.' : '') + ((slot.charts || []).length ? ' + график' : '') : 'без текста') + ' · 3D: ' + (B.has3D(slot) ? 'условие ' + (partCount(slot.cond) || '—') + ', ответ ' + (partCount(slot.ans) || '—') : 'нет') + hid;
     const n = partCount(slot);
     return (n === 'набор' ? 'готовый набор' : n + ' стр.') + hid;
   }
@@ -790,7 +790,14 @@
     const ed = h('div', { class: 'ed' });
     ed.append(h('label', { class: 'f' }, 'Подпись (видна ученикам под названием)'),
       h('textarea', { rows: 2, oninput: e => { slot.caption = e.target.value; markDirty(); } }, slot.caption || ''));
-    if (task) ed.append(itemEditor(slot, rerender));
+    if (task) {
+      const sel = h('select', { 'data-f': 'hideAnswer', onchange: e => { const v = e.target.value; if (v) slot.hideAnswer = v === 'hide'; else delete slot.hideAnswer; markDirty(); rerender(); } },
+        h('option', { value: '' }, 'как в главе (' + (B.answersShown(book, chapter(), null) ? 'показывать' : 'скрывать') + ')'), h('option', { value: 'show' }, 'показывать'), h('option', { value: 'hide' }, 'скрывать'));
+      sel.value = slot.hideAnswer === true ? 'hide' : slot.hideAnswer === false ? 'show' : '';
+      ed.append(h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Кнопка «Ответ» у ученика:'), sel,
+        h('span', { class: 'muted' }, B.hasAnswer(slot) ? (B.answersShown(book, chapter(), slot) ? '— ученик может открыть ответ' : '— ответ скрыт') : '— ответа пока нет (кнопки не будет)')));
+      ed.append(itemEditor(slot, rerender));
+    }
     const sp = Object.assign({}, slot.params || {});
     ed.append(h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Стиль по умолчанию:'), styleSelect(sp, 'style', () => { if (Object.keys(sp).length) slot.params = sp; else delete slot.params; }),
       h('label', { class: 'row', style: 'margin:0 0 0 12px' }, h('input', { type: 'checkbox', checked: !!slot.hidden, onchange: e => { if (e.target.checked) slot.hidden = true; else delete slot.hidden; markDirty(); rerender(); } }), 'Скрыть от учеников')));
@@ -836,6 +843,10 @@
     const ct = $('chTabs'); ct.innerHTML = '';
     for (const ch of book.chapters) ct.appendChild(h('button', { type: 'button', role: 'tab', 'aria-selected': String(ch.n === CH), 'data-ch': ch.n, onclick: () => { CH = ch.n; render(); } }, 'Глава ' + ch.n));
     $('chTitle').value = chapter().title || '';
+    $('hideAnswers').checked = !!book.hideAnswers;
+    const cha = chapter().hideAnswers;
+    $('chAnswers').value = cha === true ? 'hide' : cha === false ? 'show' : '';
+    $('chAnswersInfo').textContent = 'сейчас ученики ' + (B.answersShown(book, chapter(), null) ? 'видят ответы' : 'не видят ответы');
     const st = $('secTabs'); st.innerHTML = '';
     for (const k of B.ALL_SECS) st.appendChild(h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === SEC), 'data-sec': k, onclick: () => { SEC = k; render(); } }, B.SECTIONS[k].name + ' (' + list(chapter(), k).length + ')'));
     const L = $('links'); L.innerHTML = '';
@@ -847,6 +858,9 @@
   }
   $('bookTitle').oninput = e => { book.title = e.target.value; markDirty(); };
   $('chTitle').oninput = e => { chapter().title = e.target.value; markDirty(); };
+  // скрытие ответов: весь учебник → глава → задание (по умолчанию ответы видны)
+  $('hideAnswers').onchange = e => { if (e.target.checked) book.hideAnswers = true; else delete book.hideAnswers; markDirty(); render(); };
+  $('chAnswers').onchange = e => { const v = e.target.value; if (v) chapter().hideAnswers = v === 'hide'; else delete chapter().hideAnswers; markDirty(); render(); };
 
   // ---------- загрузка ----------
   async function load() {

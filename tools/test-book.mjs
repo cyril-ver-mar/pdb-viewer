@@ -232,7 +232,7 @@ async function run(kind, device, label) {
   ok(`${label} каталог: в учебнике 5 глав-папок, без «Все главы»`, chapN.length === 5 && chapN.every((t, i) => t.startsWith('Глава ' + (i + 1) + '.')), chapN.join(' | '));
   await openFolder('Глава 4.');
   const secs = await cards();
-  ok(`${label} каталог: в главе 4 «Материалы главы» и «Задачи и тесты»`, secs.join('|') === 'Материалы главы|Задачи и тесты', secs.join('|'));
+  ok(`${label} каталог: в главе 4 «Материалы главы», «Задачи», «Тестовые задания», «Контрольные вопросы и задания»`, secs.join('|') === 'Материалы главы|Задачи|Тестовые задания|Контрольные вопросы и задания', secs.join('|'));
   await openFolder('Материалы главы');
   const figCards = await p.$$eval('#cards a.card', els => els.map(a => a.getAttribute('href')));
   ok(`${label} каталог: в материалах главы 4 только готовые рисунки`, (ids => figCards.length === ids.length && ids.every((id, i) => (figCards[i] || '').endsWith(id + '&nav=1')))(book.chapters.find(c => c.n === 4).materials.filter(s => (s.items || []).length || s.set).map(s => s.id)), figCards.join(' '));
@@ -252,7 +252,7 @@ async function run(kind, device, label) {
 
   // 6b. каждый готовый рисунок: ?fig= и ?e= (каталог), без выхода в каталог
   p = await newPage(ctx, errs);
-  for (const ch of book.chapters) for (const [key, sec] of [['materials', 'Материалы главы'], ['tasks', 'Задачи и тесты'], ['tests', 'Задачи и тесты'], ['questions', 'Задачи и тесты']]) for (const s of ch[key] || []) {
+  for (const ch of book.chapters) for (const [key, sec] of [['materials', 'Материалы главы'], ['tasks', 'Задачи'], ['tests', 'Тестовые задания'], ['questions', 'Контрольные вопросы и задания']]) for (const s of ch[key] || []) {
     const filled = s.cond || s.ans ? [s.cond, s.ans].some(x => x && (x.set || (x.items || []).length)) : !!(s.set || (s.items || []).length);
     if (!filled || s.hidden) continue;
     for (const url of ['index.html?fig=' + s.id, '?e=' + encodeURIComponent(`Супрамолекулярная химия/Учебник/Глава ${ch.n}/${sec}/${s.id}`)]) {

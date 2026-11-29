@@ -497,12 +497,15 @@
     if (s.type === 'ccdc') return 'CCDC ' + (s.id || '');
     if (s.type === 'rcsb') return 'RCSB ' + (s.id || '');
     if (s.type === 'pubchem') return 'PubChem ' + (s.cid || '');
-    if (s.type === 'fig') return /t\d+$/.test(s.id || '') ? 'Задача учебника' : 'Рисунок учебника';
+    if (s.type === 'fig') return ({ t: 'Задача учебника', x: 'Тестовое задание учебника', q: 'Вопрос учебника' }[(/\d([txq])\d+$/.exec(s.id || '') || [])[1]] || 'Рисунок учебника') + (s.item ? ' · текст' : '');
     if (s.type === 'set') return s.items ? 'Набор · ' + s.items.length + ' структур' : 'Набор структур';
     return s.file || '';
   }
   function entryCard(e, withPath) {
-    const a = document.createElement('a'); a.className = 'card'; a.href = entryHref(e) + '&nav=1';
+    const a = document.createElement('a'); a.className = 'card';
+    // задание учебника без 3D — страница с текстом; «← Назад» вернёт в эту папку каталога
+    const src0 = e.source || {};
+    a.href = src0.type === 'fig' && src0.item ? 'book.html?item=' + encodeURIComponent(src0.id) + '&bk=' + encodeURIComponent('folder=' + (e.path || '').split('/').slice(0, -1).join('/')) : entryHref(e) + '&nav=1';
     a.innerHTML = '<b></b><span></span>';
     a.querySelector('b').textContent = e.title || e.slug;
     const bits = [];
@@ -776,13 +779,16 @@
       if (SET.task) {
         // ответ открывается только кнопкой: «part» из ссылки не действует
         o.pick = String(o.pick || '').split(',').filter(x => x && !/^part[:=]/.test(x)).join(',');
+        // …кроме кнопки «Открыть 3D-модель ответа» со страницы задания (&ans=1), если ответы ученикам открыты
+        if (SET.task.hasAns && SET.task.hasCond && new URLSearchParams(location.search).get('ans') === '1') o.pick = 'part:a' + (o.pick ? ',' + o.pick : '');
         $('taskBar').classList.remove('hidden');
         const secName = { t: 'Задача', x: 'Тестовое задание', q: 'Вопрос' }[SET.task.sec] || 'Задача';
         $('sheetSet').querySelector('.sethead h3').textContent = secName;
         $('taskText').querySelector('b').textContent = SET.task.sec === 'x' ? 'Тестовое задание' : SET.task.sec === 'q' ? 'Вопрос' : 'Условие задачи';
         $('bCond').classList.toggle('hidden', !SET.task.hasCond);
         $('bAns').classList.toggle('hidden', !SET.task.hasAns);
-        if (SET.task.slot && PVBook.hasText(SET.task.slot)) { PVBook.renderItem($('taskText').querySelector('span'), SET.task.slot); $('taskText').classList.remove('hidden'); }
+        const ansOpt = SET.task.showAns ? { answer: { ans3D: SET.task.hasAns ? () => { if (setState && setState.part !== 'a') onSetPick('part', 'a'); setMenu(false); } : null } } : {};
+        if (SET.task.slot && (PVBook.hasText(SET.task.slot) || SET.task.hasKey)) { PVBook.renderItem($('taskText').querySelector('span'), SET.task.slot, ansOpt); $('taskText').classList.remove('hidden'); }
         else if (SET.task.text) { $('taskText').querySelector('span').textContent = SET.task.text; $('taskText').classList.remove('hidden'); }
         if (!SET.task.hasCond) { await taskGate(); o.pick = 'part:a' + (o.pick ? ',' + o.pick : ''); }
       }
