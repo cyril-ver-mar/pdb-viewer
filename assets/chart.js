@@ -146,7 +146,7 @@
       '.pvchart .pvc-read{min-height:2.6em;font-size:13px;line-height:1.35;color:var(--ui-muted,#5b6475);margin:4px 0}' +
       '.pvchart .pvc-legend{display:flex;flex-wrap:wrap;gap:6px}.pvchart .pvc-key{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 10px;border-radius:10px;border:1px solid var(--ui-line,#d6dbe4);background:transparent;color:inherit;font:600 13px/1.2 inherit;cursor:pointer;opacity:.45}' +
       '.pvchart .pvc-key.on{opacity:1}.pvchart .pvc-key i{width:14px;height:4px;border-radius:2px;display:inline-block}.pvchart .pvc-key small{font-weight:400;color:var(--ui-muted,#5b6475)}' +
-      '.pvchart .pvc-ctr{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:8px;font-size:13px}.pvchart .pvc-ctr label{display:inline-flex;align-items:center;gap:6px}.pvchart .pvc-h0 input{width:120px}';
+      '.pvchart .pvc-ctr{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:8px;font-size:13px}.pvchart .pvc-ctr label{display:inline-flex;align-items:center;gap:6px}.pvchart .pvc-h0{white-space:nowrap}.pvchart .pvc-h0 input{width:120px;max-width:34vw}';
     document.head.appendChild(st);
   }
   function render(el, spec) {
