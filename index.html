@@ -160,6 +160,7 @@
   #figCap .cap { font-size: 16.5px; font-weight: 650; line-height: 1.35; color: #1d2433; margin: 0 0 6px; }
   html[data-theme="dark"] #figCap .cap { color: #f3f6fb; }
   #figCap .cap:last-child { margin-bottom: 0; }
+  #figCap .cap.long { font-size: 14.5px; font-weight: 600; line-height: 1.38; }
   #figCap .note { margin: 0; font-size: 12.5px; font-weight: 400; line-height: 1.4; color: #3b4453; }
   html[data-theme="dark"] #figCap .note { color: #c5cedb; }
   #figCap sub, #figCap sup { font-size: 0.75em; line-height: 0; }
@@ -679,7 +680,7 @@
     const note = (SET && SET.figure && setItem && setItem.note) || '';
     const fmt = window.PVBook && PVBook.formatNote ? PVBook.formatNote : (t => { const d = document.createElement('div'); d.textContent = t; return d.innerHTML.replace(/\n/g, '<br>'); });
     box.innerHTML = '';
-    if (cap.trim()) { const c = document.createElement('div'); c.className = 'cap'; c.innerHTML = fmt(cap); box.appendChild(c); }
+    if (cap.trim()) { const c = document.createElement('div'); c.className = 'cap' + (cap.length > 160 ? ' long' : ''); c.innerHTML = fmt(cap); box.appendChild(c); }
     if (note.trim()) { const n = document.createElement('div'); n.className = 'note'; n.innerHTML = fmt(note); box.appendChild(n); }
     box.classList.toggle('hastext', !!(cap.trim() || note.trim()));
     scheduleFit();

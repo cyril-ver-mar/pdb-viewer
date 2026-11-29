@@ -261,6 +261,9 @@
   // ---------- загрузка многих файлов: номер из имени файла или из заголовка .mae (assets/book-place.js) ----------
   // BULK: выбранные файлы до раскладки; mode '' — как общий переключатель, 'name' | 'title' — свой
   let BULK = [];
+  // подписи рисунков из учебника (structures/_book/captions.json): подставляются в новые/пустые рисунки без подписи
+  let CAPTIONS = null;
+  fetch(B.BOOK_PATH.replace(/[^/]*$/, 'captions.json') + '?v=' + Date.now()).then(r => r.ok ? r.json() : null).then(j => { CAPTIONS = (j && j.captions) || null; }).catch(() => {});
   const bulkMode = () => { const r = document.querySelector('input[name="bulkSrc"]:checked'); return r ? r.value : 'name'; };
   function utf8b64(t) {
     const u = new TextEncoder().encode(t); let s = '';
@@ -297,7 +300,7 @@
     // пробная раскладка на копии учебника: куда попадёт и что уже занято
     const copy = JSON.parse(JSON.stringify(book));
     const okRows = rows.filter(r => r.ok);
-    const res = PVPlace.place(copy, okRows.map(entryOf));
+    const res = PVPlace.place(copy, okRows.map(entryOf), { captions: CAPTIONS });
     okRows.forEach((r, i) => { r.rep = res.report[i]; if (!r.rep.ok) { r.ok = false; r.why = r.rep.why; } });
     return rows;
   }
@@ -320,6 +323,7 @@
       if (r.ok && r.rep) {
         where = PVPlace.placeText(n) + (r.split ? ' · структуры ' + r.ctIdx.map(k => k + 1).join(', ') + ' — отдельным файлом' : '') + (r.entryCts.length > 1 ? ' · вариантов: ' + r.entryCts.length : '');
         conflict = r.rep.replaced ? 'занято — будет заменено (' + r.rep.replaced + ')' : r.rep.occupied ? 'в рисунке уже ' + r.rep.occupied + ' стр. — добавится' : r.rep.created ? 'новый рисунок' : 'свободно';
+        if (r.rep.capFilled) conflict += ' · подпись из учебника';
       }
       tb.appendChild(h('tr', { class: bad ? 'bad' : '', 'data-file': r.name, 'data-ok': r.ok ? '1' : '0', 'data-src': r.src || '' },
         h('td', { 'data-label': 'Файл' }, h('b', {}, r.name)),
@@ -337,7 +341,7 @@
   async function bulkApply() {
     const rows = bulkRows().filter(r => r.ok);
     if (!rows.length) { toast('Нечего раскладывать', 3000); return; }
-    const res = PVPlace.place(book, rows.map(entryOf));
+    const res = PVPlace.place(book, rows.map(entryOf), { captions: CAPTIONS });
     const items = [];
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i], rp = res.report[i];

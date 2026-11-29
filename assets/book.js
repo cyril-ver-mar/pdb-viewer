@@ -171,8 +171,20 @@
     s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
     s = s.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<i>$2</i>');
     function formula(chunk) {
-      chunk = chunk.replace(/([A-Za-z][A-Za-z0-9]*?)([1-9]?[+-])/g, (_, form, ch) => form.replace(/([A-Z][a-z]?)(\d+)/g, '$1<sub>$2</sub>') + '<sup>' + ch + '</sup>');
-      chunk = chunk.replace(/([A-Z][a-z]?)(\d+)/g, '$1<sub>$2</sub>');
+      // заряд комплекса: [Fe(CN)6]3–, [Ni(NH3)6]2+
+      chunk = chunk.replace(/\](\d*[+\-–])(?=$|[\s,;:.)\]»]|-(?=[а-яё]))/gi, ']<sup>$1</sup>');
+      // число групп после скобки: (NH3)6], (В-1)6–(А-1)4
+      chunk = chunk.replace(/\)(\d+)(?=[\]\[(–A-Z])/g, ')<sub>$1</sub>');
+      // ионы: Na+, Cu2+, SO42-, NH4+, PF6–; дефис перед русским словом/буквой не заряд (β-D-фруктоза, FoF1-АТФаза)
+      chunk = chunk.replace(/(^|[^A-Za-zА-Яа-яЁё0-9])([A-Z][A-Za-z0-9]*)([+\-–])(?=$|[\s,;:.)\]»]|-(?=[а-яё]))/gi, (all, pre, body, sign) => {
+        if (!/^[A-Z]/.test(body)) return all;
+        let form = body, ch = sign;
+        if (/^[A-Z][a-z]?\d$/.test(body)) { form = body.slice(0, -1); ch = body.slice(-1) + sign; }
+        else if (/\d\d$/.test(body)) { form = body.slice(0, -1); ch = body.slice(-1) + sign; }
+        else if (sign === '-' && /^[A-Z]$/.test(body)) return all; // «C- и N-прикрепленные»
+        return pre + form.replace(/([A-Z][a-z]?)(\d+)/g, '$1<sub>$2</sub>') + '<sup>' + ch + '</sup>';
+      });
+      chunk = chunk.replace(/([A-Z][a-z]?)(\d+)(?![^<]*<\/su[bp]>)/g, '$1<sub>$2</sub>');
       return chunk;
     }
     s = s.split(/(<[^>]+>)/).map((part, i) => i % 2 ? part : formula(part)).join('');

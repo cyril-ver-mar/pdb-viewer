@@ -49,11 +49,16 @@ async function run(device, label, engine) {
       italic: f('*курсив*'),
       lines: f('a\nb'),
       xss: f('<script>alert(1)</script> <b>x</b>'),
-      so: f('SO42-')
+      so: f('SO42-'),
+      cx: f('[Fe(CN)6]3– и [Ni(NH3)6]2+'),
+      ions: f('PF6– и BF4–-анион, NH4+'),
+      hy: f('β-D-фруктоза, FoF1-АТФаза, F-актин, C- и N-прикрепленные')
     };
   });
   ok(`[${label}] formatNote: H2O / Cu2+ / явная разметка`, fmt.water === 'H<sub>2</sub>O' && fmt.cu === 'Cu<sup>2+</sup>' && fmt.expl.includes('<sub>2</sub>') && fmt.expl.includes('<sup>2+</sup>'), JSON.stringify(fmt));
   ok(`[${label}] formatNote: строки, ** **, экранирование HTML`, fmt.lines === 'a<br>b' && fmt.bold === '<b>важно</b>' && fmt.italic === '<i>курсив</i>' && !/<script/i.test(fmt.xss) && fmt.xss.includes('&lt;script&gt;') && fmt.xss.includes('&lt;b&gt;') && fmt.empty, JSON.stringify({ lines: fmt.lines, xss: fmt.xss, bold: fmt.bold }));
+  ok(`[${label}] formatNote: комплексы и ионы из подписей учебника`, fmt.cx === '[Fe(CN)<sub>6</sub>]<sup>3–</sup> и [Ni(NH<sub>3</sub>)<sub>6</sub>]<sup>2+</sup>' && fmt.ions === 'PF<sub>6</sub><sup>–</sup> и BF<sub>4</sub><sup>–</sup>-анион, NH<sub>4</sub><sup>+</sup>', JSON.stringify([fmt.cx, fmt.ions]));
+  ok(`[${label}] formatNote: дефис — не заряд`, fmt.hy === 'β-D-фруктоза, FoF<sub>1</sub>-АТФаза, F-актин, C- и N-прикрепленные', fmt.hy);
   ok(`[${label}] formatNote: SO42-`, fmt.so === 'SO<sub>4</sub><sup>2-</sup>', fmt.so);
 
   const cap1 = await p.evaluate(() => {

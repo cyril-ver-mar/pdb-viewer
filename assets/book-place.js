@@ -45,7 +45,7 @@
     return !/^\d+$/.test(rest);
   }
   /* entries: [{ name, path?, cts: [{ title }] }]  (cts — структуры в файле; для не-.mae — одна)
-     opts: { dryRun } → { report: [...], changed: bool } */
+     opts: { dryRun, captions: { '5m11': 'подпись', … } } → { report: [...], changed: bool } */
   function place(book, entries, opts) {
     opts = opts || {};
     const report = []; let changed = false;
@@ -65,6 +65,12 @@
         if (at < 0) at = list.length;
         if (!opts.dryRun) list.splice(at, 0, slot);
         created = true;
+      }
+      // подпись из учебника (structures/_book/captions.json) — только если у рисунка её ещё нет и он новый/пустой
+      let capFilled = false;
+      if (!p.task && opts.captions && opts.captions[id] && !String(slot.caption || '').trim() && (created || !(slot.items || []).length)) {
+        if (!opts.dryRun) slot.caption = opts.captions[id];
+        capFilled = true;
       }
       const part = p.task ? (slot[p.part] = slot[p.part] || { items: [] }) : slot;
       if (part.set) { report.push({ name: e.name, ok: false, id, why: 'у ' + (slot.title || id) + ' задан готовый набор (' + part.set + ') — файл не добавлен' }); continue; }
@@ -95,7 +101,7 @@
       if (!opts.dryRun) { part.items = all; changed = true; }
       report.push({
         name: e.name, ok: true, id, title: slot.title, created, task: p.task, part: p.task ? p.part : 'm', sub: p.sub, path,
-        variants: made.map(m => m.t), replaced, occupied, cts: cts.length,
+        variants: made.map(m => m.t), replaced, occupied, cts: cts.length, capFilled,
         note: p.task && p.part === 'cond' && !/усл|cond|q/i.test(p.rest) ? 'задача: положено в «Условие» (в имени нет пометки «ответ»)' : ''
       });
     }

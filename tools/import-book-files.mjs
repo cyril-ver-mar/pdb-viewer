@@ -23,6 +23,10 @@ const files = args.filter(a => !a.startsWith('--'));
 if (!files.length) { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('*/')[0]); process.exit(1); }
 const BOOK = process.env.BOOK || path.join(ROOT, 'structures/_book/book.json');
 const book = JSON.parse(fs.readFileSync(BOOK, 'utf8'));
+// подписи рисунков из учебника: заполняются у новых/пустых рисунков без подписи
+const CAPS = path.join(path.dirname(BOOK), 'captions.json');
+let captions = null;
+try { captions = JSON.parse(fs.readFileSync(CAPS, 'utf8')).captions || null; } catch (e) { captions = null; }
 
 const rows = [];
 for (const a of files) {
@@ -46,12 +50,12 @@ for (const a of files) {
 }
 const ok = rows.filter(r => r.ok);
 for (const r of rows.filter(r => !r.ok)) console.log('✗ ' + r.name + ': ' + r.why);
-const res = Place.place(book, ok.map(r => ({ name: r.name, num: r.src === 'name' ? null : r.num, fileName: r.fileName, cts: r.entryCts })), { dryRun: dry });
+const res = Place.place(book, ok.map(r => ({ name: r.name, num: r.src === 'name' ? null : r.num, fileName: r.fileName, cts: r.entryCts })), { dryRun: dry, captions });
 res.report.forEach((rp, i) => {
   const r = ok[i];
   const from = r.src === 'title' ? 'заголовок' : r.src === 'entry' ? 'имя записи' : 'имя файла';
   if (!rp.ok) { console.log('✗ ' + r.name + ': ' + rp.why); return; }
-  console.log(`✓ ${r.name}${r.split ? ' [структуры ' + r.ctIdx.map(k => k + 1).join(', ') + ']' : ''} → ${rp.title} (${rp.id}${rp.created ? ', новый' : ''})${rp.task ? ' — ' + (rp.part === 'ans' ? 'ответ' : 'условие') : ''}: ${rp.variants.join(', ')} · номер из: ${from}${rp.replaced ? ' · заменено ' + rp.replaced : rp.occupied ? ' · в рисунке уже ' + rp.occupied + ' стр.' : ''}${r.warn ? ' · ' + r.warn : ''}${rp.note ? ' · ' + rp.note : ''}${dry ? '' : ' → ' + rp.path}`);
+  console.log(`✓ ${r.name}${r.split ? ' [структуры ' + r.ctIdx.map(k => k + 1).join(', ') + ']' : ''} → ${rp.title} (${rp.id}${rp.created ? ', новый' : ''})${rp.task ? ' — ' + (rp.part === 'ans' ? 'ответ' : 'условие') : ''}: ${rp.variants.join(', ')} · номер из: ${from}${rp.replaced ? ' · заменено ' + rp.replaced : rp.occupied ? ' · в рисунке уже ' + rp.occupied + ' стр.' : ''}${r.warn ? ' · ' + r.warn : ''}${rp.note ? ' · ' + rp.note : ''}${rp.capFilled ? ' · подпись из учебника' : ''}${dry ? '' : ' → ' + rp.path}`);
   if (!dry) {
     const dst = path.join(ROOT, rp.path);
     fs.mkdirSync(path.dirname(dst), { recursive: true });

@@ -38,7 +38,7 @@
   .card .ico { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 22px; background: var(--ui-acc-soft); }
   .card.task .ico { background: color-mix(in srgb, #f59e0b 22%, transparent); }
   .card b { display: block; font-size: 16px; line-height: 1.25; }
-  .card .cap { display: block; color: var(--ui-muted); font-size: 13.5px; margin-top: 3px; }
+  .card .cap { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; color: var(--ui-muted); font-size: 13.5px; line-height: 1.35; margin-top: 3px; }
   .card .tag { display: inline-block; margin-top: 6px; font-size: 12px; color: var(--ui-acc); background: var(--ui-acc-soft); border-radius: 8px; padding: 2px 8px; }
   .empty { padding: 28px 16px; text-align: center; color: var(--ui-muted); background: var(--ui-surface); border: 1px dashed var(--ui-line); border-radius: var(--ui-r-lg); }
   .err { color: #b3261e; }
@@ -82,7 +82,7 @@
     a.appendChild(el('span', 'ico', task ? '❓' : '🧪'));
     const body = el('span');
     body.appendChild(el('b', '', slot.title || slot.id));
-    if (slot.caption) body.appendChild(el('span', 'cap', slot.caption));
+    if (slot.caption) { const c = el('span', 'cap'); c.innerHTML = PVBook.formatNote(slot.caption); c.title = slot.caption; body.appendChild(c); }
     let tag = '';
     if (task) tag = PVBook.partFilled(slot.cond) ? (PVBook.partFilled(slot.ans) ? 'Условие и ответ' : 'Условие') : 'Ответ';
     else tag = partInfo(slot);
