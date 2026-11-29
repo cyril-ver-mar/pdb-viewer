@@ -431,7 +431,9 @@
     return new TextDecoder().decode(u);
   }
   async function itemFileText(it) {
-    const raw = String(it.s || '').replace(/^pdb:/, '');
+    const src = String(it.s || '');
+    if (!isRepoFileSrc(src)) throw new Error('Это не файл в репозитории' + (src ? ' («' + src + '»)' : ''));
+    const raw = src.replace(/^pdb:/, '');
     const path = raw.split('#')[0].split('?')[0];
     const ct = (/[?#](?:.*&)?ct=(\d+)/.exec(raw) || /#ct=(\d+)/.exec(raw) || [])[1];
     let text = '';
@@ -522,6 +524,124 @@
     }
   }
 
+
+  function srcPathOf(s) { return String(s || '').replace(/^pdb:/, '').split('#')[0].split('?')[0]; }
+  const REMOTE_SRC = /^(id|cid|cod|ccdc|url|e|d|http|https):/i;
+  function srcScheme(s) { const m = String(s || '').trim().match(/^([a-z][a-z0-9+.-]*):/i); return m ? m[1].toLowerCase() : ''; }
+  function isRepoFileSrc(s) {
+    const raw = String(s || '').trim();
+    if (!raw || REMOTE_SRC.test(raw) || /^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) return false;
+    if (/^(pdb|file):/i.test(raw)) return true;
+    return /[\/.]/.test(raw);
+  }
+  function countAtomsFromText(text, src) {
+    if (!text) return null;
+    const ct = (/[?#](?:.*&)?ct=(\d+)/.exec(src || '') || [])[1];
+    if ((/f_m_ct|m_atom\[/.test(text) || /\.mae/i.test(src || '')) && window.PVMae) {
+      try {
+        const raw = ct ? PVMae.extract(text, ct) : text;
+        const sum = PVMae.summary(raw);
+        const c = sum[0] || {};
+        return { atoms: c.atoms || 0, bonds: c.bonds || 0, zob: c.zeroOrder || 0, formula: c.formula || '', title: c.title || c.entryName || '', fmt: 'mae' };
+      } catch (e) { return { error: e.message }; }
+    }
+    const pdb = (text.match(/^(ATOM|HETATM)\s/gm) || []).length;
+    if (pdb) {
+      const bonds = (text.match(/^CONECT /gm) || []).length;
+      return { atoms: pdb, bonds, zob: 0, formula: '', title: '', fmt: 'pdb' };
+    }
+    const sdf = /^\s+(\d+)\s+(\d+)\s+.*V2000/m.exec(text);
+    if (sdf) return { atoms: +sdf[1], bonds: +sdf[2], zob: 0, formula: '', title: '', fmt: 'sdf' };
+    return { atoms: null, bonds: null, zob: 0, formula: '', title: '', fmt: (src || '').split('.').pop() || '' };
+  }
+  async function techForItem(it) {
+    const src = String(it.s || '');
+    const path = srcPathOf(src);
+    if (!src) return { src: '', path: '', empty: true };
+    if (!isRepoFileSrc(src)) {
+      const kind = srcScheme(src);
+      const labels = { id: 'PDB', cid: 'PubChem', cod: 'COD', ccdc: 'CCDC', e: 'запись каталога', url: 'адрес', d: 'встроенный файл', http: 'адрес', https: 'адрес' };
+      return { src, path: '', fmt: labels[kind] || kind || 'ссылка', remote: true };
+    }
+    try {
+      const text = await itemFileText(it);
+      const st = countAtomsFromText(text, src) || {};
+      st.path = path || src;
+      st.src = src;
+      return st;
+    } catch (e) {
+      return { path: path || src, src, error: e.message || String(e) };
+    }
+  }
+  function techBox(it) {
+    const box = h('div', { class: 'tech', 'data-tech': it.s || '' });
+    box.appendChild(h('p', { class: 'muted' }, 'Загружаю сведения о файле…'));
+    techForItem(it).then(st => {
+      box.innerHTML = '';
+      if (st.empty) { box.appendChild(h('p', { class: 'muted' }, 'Файл не указан.')); return; }
+      if (st.error) { box.appendChild(h('p', { class: 'muted' }, 'Сведения о файле: ' + st.error)); return; }
+      const dl = h('dl', { class: 'techlist' });
+      const row = (k, v) => { if (v == null || v === '') return; dl.append(h('dt', {}, k), h('dd', {}, String(v))); };
+      row('Источник', st.src || st.path);
+      if (st.remote && st.fmt) row('Тип', st.fmt);
+      row('Файл', st.path && st.path !== st.src ? st.path : '');
+      if (st.fmt) row('Формат', String(st.fmt).toUpperCase());
+      if (st.title) row('Название в файле', st.title);
+      if (st.formula) row('Формула', st.formula);
+      if (st.atoms != null) row('Атомов', String(st.atoms));
+      if (st.bonds != null) row('Связей', String(st.bonds));
+      if (st.zob) row('Связи нулевого порядка', String(st.zob));
+      if (!dl.children.length) box.appendChild(h('p', { class: 'muted' }, 'Сведения о файле недоступны.'));
+      else box.append(h('h5', { class: 'techh' }, 'Сведения о файле'), dl);
+    });
+    return box;
+  }
+  function uniquePartPath(slot, fileName, except) {
+    let base = cleanFileName(fileName.replace(/\.mae\.gz$/i, '.maegz'));
+    let path = FILES_DIR + '/ch' + CH + '/' + slot.id + '/' + base;
+    const usedByOther = (p) => {
+      for (const ch of book.chapters || []) for (const sec of ['materials', 'tasks']) for (const sl of ch[sec] || []) {
+        const parts = sl.items ? [sl] : [sl.cond, sl.ans];
+        for (const part of parts) for (const it of (part && part.items) || []) {
+          if (it !== except && srcPathOf(it.s) === p) return true;
+        }
+      }
+      return false;
+    };
+    if (!usedByOther(path)) return path;
+    const dot = base.lastIndexOf('.');
+    const stem = dot > 0 ? base.slice(0, dot) : base, ext = dot > 0 ? base.slice(dot) : '';
+    let n = 2;
+    while (usedByOther(path)) { path = FILES_DIR + '/ch' + CH + '/' + slot.id + '/' + stem + '-' + (n++) + ext; }
+    return path;
+  }
+  async function replaceItemFile(slot, it, file, rerender) {
+    const oldSrc = String(it.s || '');
+    let oldAtoms = null;
+    try { oldAtoms = (await techForItem(it)).atoms; } catch (e) { oldAtoms = null; }
+    const path = uniquePartPath(slot, file.name, it);
+    pending.set(path, { b64: await fileToB64(file), size: file.size, name: file.name });
+    it.s = 'pdb:' + path;
+    const text = await itemFileText(it);
+    const st = countAtomsFromText(text, it.s) || {};
+    const hide = (it.lock && it.lock.hide) || [];
+    if (st.atoms != null && hide.length) {
+      const keep = hide.filter(n => n > 0 && n <= st.atoms);
+      const dropped = hide.filter(n => keep.indexOf(n) < 0);
+      if (dropped.length) {
+        const f = flagsOf(it); f.hide = keep; writeFlags(it, f);
+        toast('В новом файле ' + st.atoms + ' атомов' + (oldAtoms != null ? ' (было ' + oldAtoms + ')' : '') + '. Сняты скрытые атомы, которых нет в файле: № ' + dropped.join(', ') + '.', 6000);
+      } else if (oldAtoms != null && oldAtoms !== st.atoms) {
+        toast('Файл заменён: атомов ' + oldAtoms + ' → ' + st.atoms + '. Подпись, пояснение и закрепление вида сохранены.', 5000);
+      }
+    } else if (oldAtoms != null && st.atoms != null && oldAtoms !== st.atoms) {
+      toast('Файл заменён: атомов ' + oldAtoms + ' → ' + st.atoms + '. Подпись, пояснение и закрепление вида сохранены.', 5000);
+    } else {
+      toast('Файл части заменён. Подпись, пояснение и закрепление вида сохранены.', 3500);
+    }
+    markDirty(); rerender();
+  }
+
   function partEditor(slot, part, label, rerender) {
     const box = h('div', { class: 'part' }, h('h4', {}, label));
     part.items = part.items || [];
@@ -533,12 +653,22 @@
       const src = String(it.s || '');
       row.appendChild(h('code', { title: src }, src.replace(/^pdb:structures\/_book\/files\//, 'файл: ')));
       if (src.startsWith('pdb:') && pending.has(src.slice(4))) row.appendChild(h('span', { class: 'pend' }, 'не сохранён'));
+      const repl = h('input', { type: 'file', accept: ACCEPT, hidden: true, 'data-replace': String(i), onchange: async () => {
+        const f = repl.files && repl.files[0]; if (!f) return;
+        try { await replaceItemFile(slot, it, f, rerender); } catch (e) { toast('Не удалось заменить файл: ' + (e.message || e), 5000); }
+        repl.value = '';
+      } });
+      row.append(repl, h('button', { type: 'button', class: 'btn sm', 'data-act': 'replace', onclick: () => repl.click() }, 'Заменить файл'));
       const p = Object.assign({}, it.p || {});
       row.appendChild(styleSelect(p, 'style', () => { if (Object.keys(p).length) it.p = p; else delete it.p; }));
-      for (const c of ctr) {
-        const s = h('select', { title: c.label, onchange: () => { it.sel = it.sel || {}; it.sel[c.key] = s.value; markDirty(); } }, h('option', { value: '' }, c.label + ': —'), c.options.map(o => h('option', { value: o.v }, c.label + ': ' + o.t)));
-        s.value = (it.sel && it.sel[c.key]) || '';
-        row.appendChild(s);
+      if (ctr.length) {
+        for (const c of ctr) {
+          const s = h('select', { title: c.label, onchange: () => { it.sel = it.sel || {}; it.sel[c.key] = s.value; markDirty(); } }, h('option', { value: '' }, c.label + ': —'), c.options.map(o => h('option', { value: o.v }, c.label + ': ' + o.t)));
+          s.value = (it.sel && it.sel[c.key]) || '';
+          row.appendChild(s);
+        }
+      } else {
+        row.appendChild(h('span', { class: 'types-ph muted' }, 'здесь появятся типы'));
       }
       row.append(
         h('button', { type: 'button', class: 'btn sm', title: 'Выше', disabled: i === 0, onclick: () => { part.items.splice(i - 1, 0, part.items.splice(i, 1)[0]); markDirty(); rerender(); } }, '↑'),
@@ -552,6 +682,7 @@
       box.appendChild(itemLock);
       const note = h('textarea', { class: 'item-note', rows: 3, 'data-item-note': String(i), placeholder: 'Строки сохраняются. Можно H2O, Cu2+, H_{2}O, Cu^{2+}, **жирный**, *курсив*. HTML не вставляется.', oninput: e => { const v = e.target.value; if (v.trim()) it.note = v; else delete it.note; markDirty(); } }, it.note || '');
       box.appendChild(h('label', { class: 'f note-lab' }, 'Пояснение (видно ученикам под рисунком)', note));
+      box.appendChild(techBox(it));
     });
     if (!part.items.length) box.appendChild(h('p', { class: 'muted', style: 'margin:4px 0' }, 'Структур нет.'));
     // добавить
@@ -589,7 +720,7 @@
       const ta = h('textarea', { rows: 3, placeholder: 'Размер: 12-краун-4; 15-краун-5; 18-краун-6\nИон: нет; Na⁺; K⁺' });
       ta.value = controlsText(ctr);
       ta.onchange = () => { part.controls = parseControls(ta.value); markDirty(); rerender(); };
-      box.append(h('label', { class: 'f' }, 'Параметры: по строке «Название: вариант; вариант; …». Затем у каждой структуры выберите значения. Каждое сочетание — одна структура.'), ta);
+      box.append(h('label', { class: 'f params-hint' }, 'Параметры задают выпадающие списки напротив каждой части. Каждая строка — один параметр в виде «Название: вариант; вариант; …». Например, «Ион: K+; Na+» — рядом с каждой частью появится список «Ион», и вы укажете, какой ион у этой части. Каждое сочетание значений — одна структура.'), ta);
     }
     // готовый набор
     const setIn = h('input', { class: 'grow', value: part.set || '', placeholder: 'например, _supra/crown/complexes', onchange: () => { const v = setIn.value.trim(); if (v) part.set = v; else delete part.set; markDirty(); rerender(); } });
