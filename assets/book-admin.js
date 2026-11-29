@@ -119,7 +119,7 @@
     const add = p => { for (const it of (p && p.items) || []) if (it && typeof it.s === 'string' && it.s.startsWith('pdb:' + FILES_DIR + '/')) out.add(it.s.slice(4).replace(/#.*$/, '')); };
     for (const ch of (bk && bk.chapters) || []) {
       for (const s of ch.materials || []) add(s);
-      for (const s of ch.tasks || []) { add(s.cond); add(s.ans); }
+      for (const k of ['tasks', 'tests', 'questions']) for (const s of ch[k] || []) { add(s.cond); add(s.ans); }
     }
     return out;
   }
@@ -223,7 +223,7 @@
   function badge(slot) {
     if (!B.filled(slot)) return 'пусто — ученики не видят';
     const hid = slot.hidden ? ' · скрыт' : '';
-    if (B.isTask(slot)) return 'условие: ' + (partCount(slot.cond) || '—') + ' · ответ: ' + (partCount(slot.ans) || '—') + hid;
+    if (B.isTask(slot)) return (B.hasText(slot) ? 'текст' + ((slot.imgs || []).length ? ' + рис.' : '') + ((slot.charts || []).length ? ' + график' : '') : 'без текста') + ' · 3D: ' + (B.has3D(slot) ? 'условие ' + (partCount(slot.cond) || '—') + ', ответ ' + (partCount(slot.ans) || '—') : 'нет') + hid;
     const n = partCount(slot);
     return (n === 'набор' ? 'готовый набор' : n + ' стр.') + hid;
   }
@@ -360,8 +360,8 @@
     $('bulkReport').appendChild(h('ul', { style: 'margin:8px 0 0 18px;padding:0;font-size:14px' }, items));
     const first = res.report.find(x => x.ok);
     if (first) {
-      const c = book.chapters.find(ch => (ch.materials || []).concat(ch.tasks || []).some(sl => sl.id === first.id));
-      if (c) { CH = c.n; SEC = first.task ? 't' : 'm'; }
+      const fm = B.figMeta(first.id);
+      if (fm) { CH = fm.chapter; SEC = fm.sec; }
       markDirty(); render();
       toast('Разложено: ' + res.report.filter(x => x.ok).length + '. Проверьте и нажмите «Сохранить на GitHub».', 4000);
     }
@@ -604,7 +604,7 @@
     let base = cleanFileName(fileName.replace(/\.mae\.gz$/i, '.maegz'));
     let path = FILES_DIR + '/ch' + CH + '/' + slot.id + '/' + base;
     const usedByOther = (p) => {
-      for (const ch of book.chapters || []) for (const sec of ['materials', 'tasks']) for (const sl of ch[sec] || []) {
+      for (const ch of book.chapters || []) for (const sec of ['materials', 'tasks', 'tests', 'questions']) for (const sl of ch[sec] || []) {
         const parts = sl.items ? [sl] : [sl.cond, sl.ans];
         for (const part of parts) for (const it of (part && part.items) || []) {
           if (it !== except && srcPathOf(it.s) === p) return true;
@@ -736,8 +736,47 @@
     if (!/^(e|pdb|id|cod|cid|ccdc|url):.+/.test(v)) throw new Error('Источник должен начинаться с id:, cid:, cod:, ccdc:, e:, pdb: или url:');
   }
 
+  // текст задания: условие, варианты, подсказка, рисунки, графики, ответ из учебника (только учитель) + предпросмотр
+  function itemEditor(slot, rerender) {
+    const box = h('div', { class: 'itemed' }, h('h4', {}, 'Текст задания (виден ученикам без 3D-модели; со структурами — в панели задачи)'));
+    const prev = h('div', { class: 'itemprev' });
+    const refresh = () => { prev.innerHTML = ''; prev.appendChild(h('h4', {}, 'Так увидит ученик (ответ из учебника — только здесь)')); const b = h('div'); prev.appendChild(b); B.renderItem(b, slot, { teacher: true }); };
+    let tmr = 0;
+    const later = () => { clearTimeout(tmr); tmr = setTimeout(refresh, 250); };
+    box.append(h('label', { class: 'f' }, 'Условие. Абзацы — с новой строки. [[img1]] / [[chart1]] на отдельной строке — место рисунка/графика (иначе они идут после текста). H2O, Cu2+, **жирный**, *курсив*.'),
+      h('textarea', { rows: 6, 'data-f': 'text', oninput: e => { slot.text = e.target.value; markDirty(); later(); } }, slot.text || ''));
+    const optText = (slot.options || []).map(o => (o.k ? o.k + ') ' : '') + o.t).join('\n');
+    box.append(h('label', { class: 'f' }, 'Варианты ответа — по одному в строке: «а) …»'),
+      h('textarea', { rows: 4, 'data-f': 'options', oninput: e => {
+        const opts = e.target.value.split('\n').map(x => x.trim()).filter(Boolean).map((x, i) => { const m = /^([а-яёa-z])\)\s*(.*)$/i.exec(x); return m ? { k: m[1], t: m[2] } : { k: 'абвгдежзик'[i] || String(i + 1), t: x }; });
+        if (opts.length) slot.options = opts; else delete slot.options; markDirty(); later();
+      } }, optText));
+    box.append(h('label', { class: 'f' }, 'Подсказка (у ученика — свёрнута)'),
+      h('textarea', { rows: 2, 'data-f': 'hint', oninput: e => { if (e.target.value.trim()) slot.hint = e.target.value; else delete slot.hint; markDirty(); later(); } }, slot.hint || ''));
+    box.append(h('label', { class: 'f' }, 'Ответ из учебника — только для учителя: ученикам не показывается (но файл учебника открытый, это не секрет)'),
+      h('textarea', { rows: 3, 'data-f': 'key', oninput: e => { const v = e.target.value; slot.key = slot.key || {}; if (v.trim()) slot.key.text = v; else delete slot.key.text; if (!slot.key.text && !(slot.key.imgs || []).length) delete slot.key; markDirty(); later(); } }, (slot.key && slot.key.text) || ''));
+    const imgs = slot.imgs || [];
+    if (imgs.length) {
+      const row = h('div', { class: 'imgs' });
+      imgs.forEach((im, k) => row.appendChild(h('figure', {}, h('img', { src: im.src, alt: '' }), h('div', {}, '[[img' + (k + 1) + ']]'),
+        h('button', { type: 'button', class: 'btn sm dang', onclick: () => { if (!confirm('Убрать рисунок ' + (k + 1) + ' из задания? (Файл картинки останется в репозитории.)')) return; imgs.splice(k, 1); if (!imgs.length) delete slot.imgs; markDirty(); rerender(); } }, 'Убрать'))));
+      box.append(h('label', { class: 'f' }, 'Рисунки из учебника (картинки)'), row);
+    }
+    const charts = slot.charts || [];
+    charts.forEach((c, k) => {
+      const ks = h('input', { value: (c.Ks || []).join('; '), 'aria-label': 'K, М⁻¹', 'data-f': 'chartKs', oninput: e => { c.Ks = e.target.value.split(/[;,\s]+/).map(Number).filter(v => v > 0); markDirty(); later(); } });
+      const h0 = h('input', { type: 'number', step: '0.1', min: '0.01', value: c.H0 != null ? c.H0 : 1, 'aria-label': 'H0, мМ', 'data-f': 'chartH0', oninput: e => { c.H0 = +e.target.value || 1; markDirty(); later(); } });
+      const xm = h('input', { type: 'number', step: '0.5', min: '0.5', value: c.xMax || 4, 'aria-label': 'X до', oninput: e => { c.xMax = +e.target.value || 4; markDirty(); later(); } });
+      box.append(h('div', { class: 'chartrow', 'data-chart': String(k) }, h('b', {}, '[[chart' + (k + 1) + ']] Изотермы 1 : 1'), 'K, М⁻¹:', ks, 'H₀, мМ:', h0, 'X до:', xm,
+        h('button', { type: 'button', class: 'btn sm dang', onclick: () => { charts.splice(k, 1); if (!charts.length) delete slot.charts; markDirty(); rerender(); } }, 'Убрать график')));
+    });
+    box.append(h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn sm', onclick: () => { slot.charts = slot.charts || []; slot.charts.push({ type: 'isotherm', H0: 1.0, Ks: [1e3, 1e4, 1e5, 1e6], xMax: 4 }); markDirty(); rerender(); } }, '+ График: изотермы связывания 1 : 1')));
+    refresh();
+    box.appendChild(prev);
+    return box;
+  }
   function slotRow(slot, i, arr) {
-    const task = SEC === 't';
+    const task = SEC !== 'm';
     const el = h('div', { class: 'slot' + (B.filled(slot) ? ' filled' : '') + (slot.hidden ? ' hid' : '') + (open.has(slot.id) ? ' open' : ''), 'data-id': slot.id });
     const rerender = () => { const n = slotRow(slot, i, arr); el.replaceWith(n); };
     const title = h('input', { class: 'title', value: slot.title || '', 'aria-label': 'Название рисунка', oninput: e => { slot.title = e.target.value; markDirty(); } });
@@ -751,7 +790,7 @@
     const ed = h('div', { class: 'ed' });
     ed.append(h('label', { class: 'f' }, 'Подпись (видна ученикам под названием)'),
       h('textarea', { rows: 2, oninput: e => { slot.caption = e.target.value; markDirty(); } }, slot.caption || ''));
-    if (task) ed.append(h('label', { class: 'f' }, 'Текст условия задачи'), h('textarea', { rows: 3, 'data-f': 'text', oninput: e => { slot.text = e.target.value; markDirty(); } }, slot.text || ''));
+    if (task) ed.append(itemEditor(slot, rerender));
     const sp = Object.assign({}, slot.params || {});
     ed.append(h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Стиль по умолчанию:'), styleSelect(sp, 'style', () => { if (Object.keys(sp).length) slot.params = sp; else delete slot.params; }),
       h('label', { class: 'row', style: 'margin:0 0 0 12px' }, h('input', { type: 'checkbox', checked: !!slot.hidden, onchange: e => { if (e.target.checked) slot.hidden = true; else delete slot.hidden; markDirty(); rerender(); } }), 'Скрыть от учеников')));
@@ -764,11 +803,11 @@
       slot.cond = slot.cond || { items: [] }; slot.ans = slot.ans || { items: [] };
       ed.append(partEditor(slot, slot.cond, 'Условие (структуры на кнопке «Условие»)', rerender), partEditor(slot, slot.ans, 'Ответ (структуры на кнопке «Ответ», скрыты до нажатия)', rerender));
     } else ed.append(partEditor(slot, slot, 'Структуры рисунка', rerender));
-    ed.append(h('label', { class: 'f' }, 'Прямая ссылка на рисунок (для QR). Открывается после сохранения и публикации.'), linkBlock(abs(B.figHref(slot.id)), slot.title || slot.id, false));
+    ed.append(h('label', { class: 'f' }, 'Прямая ссылка (для QR). Открывается после сохранения и публикации.'), linkBlock(abs(task ? B.itemHref(slot) : B.figHref(slot.id)), slot.title || slot.id, false));
     ed.append(h('div', { class: 'row' }, h('span', { class: 'muted grow' }, 'id: ' + slot.id), h('button', { type: 'button', class: 'btn sm dang', onclick: () => {
       if (!confirm('Удалить «' + (slot.title || slot.id) + '» из списка?')) return;
       arr.splice(i, 1); open.delete(slot.id); markDirty(); renderSlots();
-    } }, 'Удалить рисунок')));
+    } }, task ? 'Удалить задание' : 'Удалить рисунок')));
     el.appendChild(ed);
     return el;
   }
@@ -783,7 +822,7 @@
     const ch = chapter();
     const seq = B.nextSeq(ch, SEC);
     const s = B.newSlot(ch.n, SEC, seq);
-    s.title = (SEC === 'm' ? 'Рис. ' : 'Задача ') + ch.n + '.' + (list().length + 1);
+    s.title = B.SECTIONS[SEC].one + ' ' + ch.n + '.' + (list().length + 1);
     while (list().some(x => x.id === s.id)) s.id += 'x';
     list().push(s); open.add(s.id); markDirty(); renderSlots();
     const el = document.querySelector('.slot[data-id="' + s.id + '"]');
@@ -798,11 +837,13 @@
     for (const ch of book.chapters) ct.appendChild(h('button', { type: 'button', role: 'tab', 'aria-selected': String(ch.n === CH), 'data-ch': ch.n, onclick: () => { CH = ch.n; render(); } }, 'Глава ' + ch.n));
     $('chTitle').value = chapter().title || '';
     const st = $('secTabs'); st.innerHTML = '';
-    for (const k of ['m', 't']) st.appendChild(h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === SEC), 'data-sec': k, onclick: () => { SEC = k; render(); } }, B.SECTIONS[k].name + ' (' + list(chapter(), k).length + ')'));
+    for (const k of B.ALL_SECS) st.appendChild(h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === SEC), 'data-sec': k, onclick: () => { SEC = k; render(); } }, B.SECTIONS[k].name + ' (' + list(chapter(), k).length + ')'));
     const L = $('links'); L.innerHTML = '';
     L.appendChild(linkBlock(abs(B.bookHref()), 'Весь учебник', false));
     L.appendChild(linkBlock(abs(B.bookHref(CH)), 'Глава ' + CH, true));
     renderSlots();
+    $('bAdd').textContent = SEC === 'm' ? '+ Добавить рисунок' : '+ Добавить: ' + B.SECTIONS[SEC].one.toLowerCase();
+    $('bAdd2').textContent = (SEC === 'm' ? '+ Добавить рисунок' : '+ Добавить: ' + B.SECTIONS[SEC].one.toLowerCase()) + ' в конец';
   }
   $('bookTitle').oninput = e => { book.title = e.target.value; markDirty(); };
   $('chTitle').oninput = e => { chapter().title = e.target.value; markDirty(); };

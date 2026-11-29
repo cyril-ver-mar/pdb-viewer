@@ -123,7 +123,8 @@ function walk(abs, rel) {
   };
   if (meta.order != null) node.order = meta.order;
   if (meta.book) {
-    // учебник (structures/_book/book.json) — виртуальная подпапка: Учебник → Глава N → Материалы / Задачи → готовые рисунки
+    // учебник (structures/_book/book.json) — виртуальная подпапка: Учебник → Глава N → Материалы / Задачи и тесты (задачи, тесты, вопросы с 3D) → готовые рисунки;
+    // задания только с текстом в каталог не попадают — они открываются в book.html?item=
     const bf = bookFolder(path.join(dir, String(meta.book)), rel);
     if (bf) { folders.push(bf); folders.sort(byOrder); }
   }
@@ -140,7 +141,7 @@ function bookFolder(file, rel) {
     const cpath = base + '/Глава ' + ch.n;
     const sec = (key, slug, title, order) => {
       const fpath = cpath + '/' + slug;
-      const entries = (ch[key] || []).filter(visible).map((s, i) => cleanEntry({
+      const entries = [].concat(...[].concat(key).map(k => ch[k] || [])).filter(visible).map((s, i) => cleanEntry({
         slug: s.id, path: fpath + '/' + s.id, title: s.title || s.id, description: s.caption || '', order: i,
         source: { type: 'fig', id: s.id }
       }));
@@ -148,7 +149,7 @@ function bookFolder(file, rel) {
     };
     return {
       path: cpath, title: 'Глава ' + ch.n + '. ' + (ch.title || ''), description: '', order: ci + 1,
-      folders: [sec('materials', 'Материалы главы', 'Материалы главы', 1), sec('tasks', 'Задачи и тесты', 'Задачи и тесты', 2)], entries: []
+      folders: [sec('materials', 'Материалы главы', 'Материалы главы', 1), sec(['tasks', 'tests', 'questions'], 'Задачи и тесты', 'Задачи и тесты', 2)], entries: []
     };
   });
   return {

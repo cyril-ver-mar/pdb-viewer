@@ -124,8 +124,12 @@
   #taskBar button { border: 0; border-radius: 10px; min-height: 38px; padding: 0 16px; font: 600 14px/1 var(--ui-font); background: transparent; color: #fff; cursor: pointer; }
   #taskBar button.on { background: #fff; color: #1d2433; }
   #taskBar button.ans:not(.on) { background: #f59e0b; color: #1d2433; }
-  #taskText { margin: 2px 0 6px; padding: 10px 12px; border-radius: 12px; background: var(--ui-acc-soft); font-size: 14px; line-height: 1.4; white-space: pre-wrap; }
-  #taskText b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ui-muted); margin-bottom: 4px; }
+  #taskText { margin: 2px 0 6px; padding: 10px 12px; border-radius: 12px; background: var(--ui-acc-soft); font-size: 14px; line-height: 1.4; }
+  #taskText .itembody { font-size: 14.5px; }
+  #taskText .itembody .it-opts li { background: rgba(255,255,255,.6); }
+  html[data-theme="dark"] #taskText .itembody .it-opts li { background: rgba(0,0,0,.18); }
+  #taskText > span { display: block; }
+  #taskText > b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ui-muted); margin-bottom: 4px; }
   #taskGate { max-width: 440px; }
   #taskGate p { white-space: pre-wrap; text-align: left; }
 
@@ -362,6 +366,7 @@
 <script src="assets/core.js"></script>
 <script src="assets/set.js"></script>
 <script src="assets/book-lock.js"></script>
+<script src="assets/chart.js"></script>
 <script src="assets/book.js"></script>
 <script>
 (function () {
@@ -772,10 +777,13 @@
         // ответ открывается только кнопкой: «part» из ссылки не действует
         o.pick = String(o.pick || '').split(',').filter(x => x && !/^part[:=]/.test(x)).join(',');
         $('taskBar').classList.remove('hidden');
-        $('sheetSet').querySelector('.sethead h3').textContent = 'Задача';
+        const secName = { t: 'Задача', x: 'Тестовое задание', q: 'Вопрос' }[SET.task.sec] || 'Задача';
+        $('sheetSet').querySelector('.sethead h3').textContent = secName;
+        $('taskText').querySelector('b').textContent = SET.task.sec === 'x' ? 'Тестовое задание' : SET.task.sec === 'q' ? 'Вопрос' : 'Условие задачи';
         $('bCond').classList.toggle('hidden', !SET.task.hasCond);
         $('bAns').classList.toggle('hidden', !SET.task.hasAns);
-        if (SET.task.text) { $('taskText').querySelector('span').textContent = SET.task.text; $('taskText').classList.remove('hidden'); }
+        if (SET.task.slot && PVBook.hasText(SET.task.slot)) { PVBook.renderItem($('taskText').querySelector('span'), SET.task.slot); $('taskText').classList.remove('hidden'); }
+        else if (SET.task.text) { $('taskText').querySelector('span').textContent = SET.task.text; $('taskText').classList.remove('hidden'); }
         if (!SET.task.hasCond) { await taskGate(); o.pick = 'part:a' + (o.pick ? ',' + o.pick : ''); }
       }
       for (const [k, v] of Object.entries(SET.params || {})) if (!o.explicit[k] && k in PV.DEFAULTS) { o[k] = String(v); if (k === 'bg') bgAuto = false; }
@@ -801,6 +809,8 @@
       if (!homeView) homeView = mv.viewer.getView();
       if (o.meas && mv.model) { mv.o.meas = o.meas; }
     } catch (e) {
+      // задание без 3D-модели открывается страницей с текстом
+      if (e && e.textOnly) { const bk = new URLSearchParams(location.search).get('bk'); location.replace('book.html?item=' + encodeURIComponent(e.textOnly) + (bk ? '&bk=' + encodeURIComponent(bk) : '')); return; }
       console.warn(e);
       showError(e);
     }

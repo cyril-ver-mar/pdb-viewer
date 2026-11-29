@@ -8,7 +8,9 @@ const BASE = process.env.BASE || 'http://127.0.0.1:18431/';
 const SHOTS = process.env.SHOTS || '';
 const DEV = (process.env.DEV || 'iphone,pixel,desk').split(',');
 const ADMIN = 'redaktor-uchebnika-q7m4.html';
-const COUNTS = { 1: [16, 6], 2: [9, 14], 3: [20, 8], 4: [55, 16], 5: [39, 8] };
+// рисунки / задачи / тестовые задания / контрольные вопросы (из учебника; в главе 4 ещё демо-задача 4t4)
+const COUNTS = { 1: [16, 3, 10, 9], 2: [9, 3, 10, 8], 3: [20, 3, 10, 8], 4: [55, 4, 10, 18], 5: [39, 2, 10, 8] };
+const TASKS = c => [...c.tasks, ...(c.tests || []), ...(c.questions || [])];
 const fails = [];
 const ok = (name, cond, info) => { console.log((cond ? '✓ ' : '✗ ') + name + (info ? '  ' + info : '')); if (!cond) fails.push(name + ' ' + (info || '')); };
 import { execSync } from 'child_process';
@@ -19,11 +21,12 @@ const same = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b
 
 // 0. данные
 const book = JSON.parse(fs.readFileSync(new URL('../structures/_book/book.json', import.meta.url)));
-for (const [n, [m, t]] of Object.entries(COUNTS)) {
+for (const [n, [m, t, x, q]] of Object.entries(COUNTS)) {
   const ch = book.chapters.find(c => c.n === +n);
-  ok(`book.json: глава ${n} — ${m} рисунков / ${t} задач`, ch && ch.materials.length === m && ch.tasks.length === t, ch ? ch.materials.length + '/' + ch.tasks.length : 'нет главы');
+  const got = ch ? [ch.materials.length, ch.tasks.length, (ch.tests || []).length, (ch.questions || []).length].join('/') : 'нет главы';
+  ok(`book.json: глава ${n} — ${m} рисунков / ${t} задач / ${x} тестов / ${q} вопросов`, got === [m, t, x, q].join('/'), got);
 }
-const ids = book.chapters.flatMap(c => [...c.materials, ...c.tasks].map(s => s.id));
+const ids = book.chapters.flatMap(c => [...c.materials, ...TASKS(c)].map(s => s.id));
 ok('book.json: id рисунков уникальны', new Set(ids).size === ids.length);
 
 async function newPage(ctx, errs) {
@@ -107,10 +110,12 @@ async function run(kind, device, label) {
   if (label === 'iphone') await shot(p, 'book-student-iphone.png');
   await p.click('[role=tab][data-tab="t"]');
   await p.waitForTimeout(200);
-  const figsT = await p.$$eval('#figs .card', els => els.map(a => a.dataset.id));
-  ok(`${label} глава 4, задачи: только заполненные`, figsT.join() === '4t1', figsT.join());
-  const tHref = await p.$eval('#figs .card', a => a.getAttribute('href'));
-  ok(`${label} ссылка задачи ведёт назад только в главу`, /bk=ch%3D4%26tab%3Dt$/.test(tHref), tHref);
+  const figsT = await p.$$eval('#taskSecs .card', els => els.map(a => a.dataset.id));
+  const wantT = TASKS(ch4).filter(s => !s.hidden).map(s => s.id);
+  ok(`${label} глава 4, задачи и тесты: все задания по разделам (${wantT.length})`, figsT.join() === wantT.join() && await p.locator('#taskSecs h2.sec-h').count() === 3, figsT.join());
+  const tHref = await p.$eval('#taskSecs .card[data-id="4t1"]', a => a.getAttribute('href'));
+  const dHref = await p.$eval('#taskSecs .card[data-id="4t4"]', a => a.getAttribute('href'));
+  ok(`${label} ссылки заданий ведут назад только в главу (текст → book.html?item=, 3D → просмотрщик)`, /^book\.html\?item=4t1&bk=ch%3D4%26tab%3Dt$/.test(tHref) && /^index\.html\?fig=4t4&bk=ch%3D4%26tab%3Dt$/.test(dHref), tHref + ' ' + dHref);
   if (label === 'iphone') await shot(p, 'book-student-tasks-iphone.png');
   await p.goto(BASE + 'book.html?ch=1', { waitUntil: 'load' });
   await p.waitForSelector('#figs');
@@ -141,8 +146,8 @@ async function run(kind, device, label) {
   ok(`${label} дерево: главы, разделы, текущий рисунок выделен, открыта глава 4`, tree.btnOn && tree.cur === '4m2' && tree.chs.length === 5 && tree.chs[3].open && tree.chs[3].secs.some(t => /Материалы/.test(t)) && tree.chs[3].secs.some(t => /Задачи/.test(t)), JSON.stringify({ cur: tree.cur, chs: tree.chs.map(c => [c.open, c.t, c.secs]) }));
   const emptyHidden = await p.evaluate(() => !document.querySelector('#bookTree a[data-id="1m16"]') || false);
   // 1m16 may or may not be filled; instead: no empty slot ids from book.json
-  ok(`${label} дерево: пустые рисунки скрыты`, await p.evaluate((ids) => ids.every(id => !document.querySelector('#bookTree a[data-id="'+id+'"]')), book.chapters.flatMap(c => [...c.materials, ...c.tasks].filter(s => {
-    const filled = s.cond || s.ans ? [s.cond, s.ans].some(x => x && (x.set || (x.items || []).some(it => it && it.s))) : !!(s.set || (s.items || []).some(it => it && it.s));
+  ok(`${label} дерево: пустые рисунки скрыты`, await p.evaluate((ids) => ids.every(id => !document.querySelector('#bookTree a[data-id="'+id+'"]')), book.chapters.flatMap(c => [...c.materials, ...TASKS(c)].filter(s => {
+    const filled = s.cond || s.ans ? [s.cond, s.ans].some(x => x && (x.set || (x.items || []).some(it => it && it.s))) || !!(String(s.text || '').trim() || (s.options || []).length || (s.imgs || []).length || (s.charts || []).length) : !!(s.set || (s.items || []).some(it => it && it.s));
     return !filled || s.hidden;
   }).map(s => s.id))), 'empty check');
   if (SHOTS) await shot(p, 'tree-' + label + '.png');
@@ -181,7 +186,7 @@ async function run(kind, device, label) {
 
   // 5. задача: условие / ответ
   p = await newPage(ctx, errs);
-  await p.goto(BASE + 'index.html?fig=4t1&bk=' + encodeURIComponent('ch=4&tab=t'), { waitUntil: 'load' });
+  await p.goto(BASE + 'index.html?fig=4t4&bk=' + encodeURIComponent('ch=4&tab=t'), { waitUntil: 'load' });
   await ready(p);
   s0 = await vstate(p);
   ok(`${label} задача 4.1: сначала условие`, s0.part === 'condition' && s0.item === '18-краун-6', s0.part + ' / ' + s0.item);
@@ -195,7 +200,7 @@ async function run(kind, device, label) {
   if (label === 'iphone') await shot(p, 'book-task-answer-iphone.png');
   await p.click('#bCond'); await p.waitForTimeout(900);
   ok(`${label} задача 4.1: обратно к условию`, (await vstate(p)).part === 'condition');
-  await p.goto(BASE + 'index.html?fig=4t1&pick=part:a', { waitUntil: 'load' });
+  await p.goto(BASE + 'index.html?fig=4t4&pick=part:a', { waitUntil: 'load' });
   await ready(p);
   const s3 = await vstate(p);
   ok(`${label} задача: ответ не открывается из ссылки (pick=part:a)`, s3.part === 'condition' && s3.back === 'book.html?ch=4&tab=t', s3.part + ' ' + s3.back);
@@ -247,7 +252,7 @@ async function run(kind, device, label) {
 
   // 6b. каждый готовый рисунок: ?fig= и ?e= (каталог), без выхода в каталог
   p = await newPage(ctx, errs);
-  for (const ch of book.chapters) for (const [key, sec] of [['materials', 'Материалы главы'], ['tasks', 'Задачи и тесты']]) for (const s of ch[key]) {
+  for (const ch of book.chapters) for (const [key, sec] of [['materials', 'Материалы главы'], ['tasks', 'Задачи и тесты'], ['tests', 'Задачи и тесты'], ['questions', 'Задачи и тесты']]) for (const s of ch[key] || []) {
     const filled = s.cond || s.ans ? [s.cond, s.ans].some(x => x && (x.set || (x.items || []).length)) : !!(s.set || (s.items || []).length);
     if (!filled || s.hidden) continue;
     for (const url of ['index.html?fig=' + s.id, '?e=' + encodeURIComponent(`Супрамолекулярная химия/Учебник/Глава ${ch.n}/${sec}/${s.id}`)]) {
@@ -269,7 +274,7 @@ async function run(kind, device, label) {
       return route.fulfill({ status: 200, contentType: 'application/javascript', body: OLD[name] });
     });
     const sp = await newPage(sctx, errs);
-    for (const [id, title] of [['4m1', 'Рис. 4.1'], ['4m2', 'Рис. 4.2'], ['4t1', 'Задача 4.1']]) {
+    for (const [id, title] of [['4m1', 'Рис. 4.1'], ['4m2', 'Рис. 4.2'], ['4t4', 'Демо-задача (можно удалить)']]) {
       await sp.goto(BASE + 'index.html?fig=' + id, { waitUntil: 'load' });
       let st = { title: 'не открылся' };
       try { await ready(sp); st = await vstate(sp); } catch (e) { /* ниже ✗ */ }
@@ -312,13 +317,11 @@ async function run(kind, device, label) {
     a.on('dialog', d => d.accept());
     await a.goto(BASE + ADMIN, { waitUntil: 'load' });
     await a.waitForSelector('#slots .slot');
-    for (const [n, [m, t]] of Object.entries(COUNTS)) {
+    for (const [n, cnt] of Object.entries(COUNTS)) {
       await a.click(`#chTabs [data-ch="${n}"]`);
-      await a.click('#secTabs [data-sec="m"]');
-      const cm = await a.locator('#slots .slot').count();
-      await a.click('#secTabs [data-sec="t"]');
-      const ct = await a.locator('#slots .slot').count();
-      ok(`${label} редактор: глава ${n} — ${cm}/${ct}, пустые видны`, cm === m && ct === t, cm + '/' + ct);
+      const got = [];
+      for (const k of ['m', 't', 'x', 'q']) { await a.click(`#secTabs [data-sec="${k}"]`); got.push(await a.locator('#slots .slot').count()); }
+      ok(`${label} редактор: глава ${n} — ${got.join('/')} (рисунки/задачи/тесты/вопросы), пустые видны`, got.join('/') === cnt.join('/'), got.join('/'));
     }
     ok(`${label} редактор: книга взята через API, токен в заголовке, не в адресе`, rec.calls.some(c => c.startsWith('GET /contents/')) && rec.auth === 'Bearer github_pat_TEST_ONLY' && !a.url().includes('github_pat'));
     await a.click('#chTabs [data-ch="4"]'); await a.click('#secTabs [data-sec="m"]');

@@ -1,13 +1,26 @@
 /* Учебник «Супрамолекулярная химия»: главы → «Материалы главы» и «Задачи и тесты» → рисунки.
    Данные: structures/_book/book.json (правится на странице-редакторе, см. README).
    Рисунок (слот):  { id, title, caption, hidden, items:[{t, s, p, lock, note, sel}], controls, keep, set, params, lock }
-   Задача:          { id, title, caption, text, hidden, cond:{items,controls,keep,set}, ans:{…} }
+   Задание (задача / тест / вопрос): { id, title, caption, text, options:[{k,t}], hint, imgs:[{src,w,h}], charts:[{type,…}],
+                    key:{text,imgs} (ответ из учебника — только для учителя, ученикам не показывается), hidden,
+                    cond:{items,controls,keep,set}, ans:{…} }
+   Разделы главы: m — «Материалы главы» (materials); вкладка «Задачи и тесты» = t «Задачи» (tasks), x «Тестовые задания» (tests),
+   q «Контрольные вопросы и задания» (questions). Id: 4m2, 4t3 (задача 3), 4x3 (тест 3), 4q3 (вопрос 3).
+   Задание без структур — текстовое (book.html?item=4x3), со структурами — в просмотрщике (index.html?fig=4x3).
    s — источник как в наборах (assets/set.js): pdb:путь, e:запись, id:1CRN, cid:…, cod:…, url:…
    Пустые рисунки (без структур) и скрытые ученикам не показываются. */
 (function () {
   'use strict';
   const BOOK_PATH = 'structures/_book/book.json';
-  const SECTIONS = { m: { key: 'materials', name: 'Материалы главы' }, t: { key: 'tasks', name: 'Задачи и тесты' } };
+  const SECTIONS = {
+    m: { key: 'materials', name: 'Материалы главы', one: 'Рис.' },
+    t: { key: 'tasks', name: 'Задачи', one: 'Задача' },
+    x: { key: 'tests', name: 'Тестовые задания', one: 'Тестовое задание' },
+    q: { key: 'questions', name: 'Контрольные вопросы и задания', one: 'Вопрос' }
+  };
+  const TASK_SECS = ['t', 'x', 'q'];
+  const ALL_SECS = ['m', 't', 'x', 'q'];
+  const TAB_NAMES = { m: 'Материалы главы', t: 'Задачи и тесты' };
 
   async function loadBook(opts) {
     const r = await fetch(new URL(BOOK_PATH, location.href).href, { cache: 'no-cache' });
@@ -18,15 +31,19 @@
     return book;
   }
   function partFilled(p) { return !!(p && ((p.set && String(p.set).trim()) || (p.items || []).some(it => it && it.s))); }
-  function isTask(slot) { return !!(slot && (slot.cond || slot.ans)); }
+  function isTask(slot) { return !!(slot && (slot.cond || slot.ans || /^\d+[txq]\d+/.test(slot.id || ''))); }
+  function has3D(slot) { return isTask(slot) ? (partFilled(slot.cond) || partFilled(slot.ans)) : partFilled(slot); }
+  function hasText(slot) {
+    return !!(slot && ((slot.text && String(slot.text).trim()) || (slot.options || []).some(o => o && String(o.t || '').trim()) || (slot.imgs || []).length || (slot.charts || []).length));
+  }
   function filled(slot) {
     if (!slot) return false;
-    return isTask(slot) ? (partFilled(slot.cond) || partFilled(slot.ans)) : partFilled(slot);
+    return isTask(slot) ? (has3D(slot) || hasText(slot)) : partFilled(slot);
   }
   function visibleToStudents(slot) { return filled(slot) && !slot.hidden; }
   function findSlot(book, id) {
     for (const ch of book.chapters || []) {
-      for (const sec of ['m', 't']) {
+      for (const sec of ALL_SECS) {
         const list = ch[SECTIONS[sec].key] || [];
         const i = list.findIndex(s => s.id === id);
         if (i >= 0) return { chapter: ch, sec, slot: list[i], index: i };
@@ -36,6 +53,11 @@
   }
   function figHref(id, back) {
     return 'index.html?fig=' + encodeURIComponent(id) + (back ? '&bk=' + encodeURIComponent(back) : '');
+  }
+  // задание без структур — отдельная страница с текстом; со структурами — просмотрщик
+  function itemHref(slot, back) {
+    if (isTask(slot) && !has3D(slot)) return 'book.html?item=' + encodeURIComponent(slot.id) + (back ? '&bk=' + encodeURIComponent(back) : '');
+    return figHref(slot.id, back);
   }
   function bookHref(ch, tab, all) {
     const q = [];
@@ -96,6 +118,7 @@
     if (!hit) throw new Error('Рисунок «' + id + '» не найден в учебнике.');
     const slot = hit.slot;
     if (!filled(slot)) throw new Error('Этот рисунок пока не готов.');
+    if (isTask(slot) && !has3D(slot)) { const e = new Error('Это задание без 3D-модели.'); e.textOnly = slot.id; throw e; }
     const meta = { id: slot.id, chapter: hit.chapter.n, sec: hit.sec };
     let def;
     if (!isTask(slot)) {
@@ -123,7 +146,7 @@
       def = {
         title: slot.title || '', description: slot.caption || '', controls, items, default: dflt,
         keep: false, params: Object.assign({}, slot.params || {}), lock: slot.lock || null,
-        task: { text: slot.text || '', hasCond: parts.includes('c'), hasAns: parts.includes('a') }
+        task: { text: slot.text || '', slot: studentCopy(slot), sec: hit.sec, hasCond: parts.includes('c'), hasAns: parts.includes('a') }
       };
     }
     def.figure = meta;
@@ -133,16 +156,18 @@
   }
 
   // ---------- пустой учебник ----------
+  // глава: рисунков, задач, тестовых заданий, контрольных вопросов (по учебнику)
   const CHAPTERS = [
-    [1, 'Основные концепции и терминология супрамолекулярной химии', 16, 6],
-    [2, 'Супрамолекулярные системы типа «рецептор – субстрат». Процессы молекулярного распознавания', 9, 14],
-    [3, 'Межмолекулярные взаимодействия в синтезе молекулярных рецепторов', 20, 8],
-    [4, 'Молекулярные рецепторы', 55, 16],
-    [5, 'Молекулярные машины', 39, 8]
+    [1, 'Основные концепции и терминология супрамолекулярной химии', 16, 3, 10, 9],
+    [2, 'Супрамолекулярные системы типа «рецептор – субстрат». Процессы молекулярного распознавания', 9, 3, 10, 8],
+    [3, 'Межмолекулярные взаимодействия в синтезе молекулярных рецепторов', 20, 3, 10, 8],
+    [4, 'Молекулярные рецепторы', 55, 3, 10, 18],
+    [5, 'Молекулярные машины', 39, 2, 10, 8]
   ];
   function newSlot(ch, sec, seq) {
     if (sec === 'm') return { id: ch + 'm' + seq, title: 'Рис. ' + ch + '.' + seq, caption: '', items: [] };
-    return { id: ch + 't' + seq, title: 'Задача ' + ch + '.' + seq, caption: '', text: '', cond: { items: [] }, ans: { items: [] } };
+    const k = TASK_SECS.includes(sec) ? sec : 't';
+    return { id: ch + k + seq, title: SECTIONS[k].one + ' ' + ch + '.' + seq, caption: '', text: '', cond: { items: [] }, ans: { items: [] } };
   }
   function nextSeq(chapter, sec) {
     const list = chapter[SECTIONS[sec].key] || [];
@@ -153,10 +178,12 @@
   function emptyBook() {
     return {
       version: 1, title: 'Супрамолекулярная химия',
-      chapters: CHAPTERS.map(([n, title, m, t]) => ({
+      chapters: CHAPTERS.map(([n, title, m, t, x, q]) => ({
         n, title,
         materials: Array.from({ length: m }, (_, i) => newSlot(n, 'm', i + 1)),
-        tasks: Array.from({ length: t }, (_, i) => newSlot(n, 't', i + 1))
+        tasks: Array.from({ length: t }, (_, i) => newSlot(n, 't', i + 1)),
+        tests: Array.from({ length: x }, (_, i) => newSlot(n, 'x', i + 1)),
+        questions: Array.from({ length: q }, (_, i) => newSlot(n, 'q', i + 1))
       }))
     };
   }
@@ -193,13 +220,13 @@
   }
 
   function figMeta(id) {
-    const m = String(id || '').match(/^(\d+)([mt])(\d+)$/);
+    const m = String(id || '').match(/^(\d+)([mtxq])(\d+)$/);
     return m ? { id: String(id), chapter: +m[1], sec: m[2], n: +m[3] } : null;
   }
   function studentBack(fig, bk) {
     const s = safeBack(bk);
     if (s) return s;
-    if (fig && fig.chapter) return bookHref(fig.chapter, fig.sec === 't' ? 't' : '');
+    if (fig && fig.chapter) return bookHref(fig.chapter, TASK_SECS.includes(fig.sec) ? 't' : '');
     return 'book.html';
   }
   function renderTree(box, book, curId) {
@@ -208,19 +235,18 @@
     const cur = curId ? findSlot(book, curId) : null;
     const curCh = cur && cur.chapter.n, curSec = cur && cur.sec;
     for (const ch of book.chapters || []) {
-      const mats = (ch.materials || []).filter(visibleToStudents);
-      const tasks = (ch.tasks || []).filter(visibleToStudents);
-      if (!mats.length && !tasks.length) continue;
+      const lists = ALL_SECS.map(sec => [sec, SECTIONS[sec].name, (ch[SECTIONS[sec].key] || []).filter(visibleToStudents)]).filter(x => x[2].length);
+      if (!lists.length) continue;
       const det = document.createElement('details');
       det.className = 'bch';
       det.open = curCh === ch.n;
       const sum = document.createElement('summary');
       sum.textContent = 'Глава ' + ch.n + '. ' + (ch.title || '');
       det.appendChild(sum);
-      for (const [sec, name, list] of [['m', SECTIONS.m.name, mats], ['t', SECTIONS.t.name, tasks]]) {
-        if (!list.length) continue;
+      for (const [sec, name, list] of lists) {
         const d2 = document.createElement('details');
         d2.className = 'bsec';
+        d2.dataset.sec = sec;
         d2.open = curCh === ch.n && curSec === sec;
         const s2 = document.createElement('summary');
         s2.textContent = name + ' · ' + list.length;
@@ -229,7 +255,7 @@
         ul.className = 'bfigs';
         for (const slot of list) {
           const a = document.createElement('a');
-          a.href = figHref(slot.id, 'ch=' + ch.n + (sec === 't' ? '&tab=t' : ''));
+          a.href = itemHref(slot, 'ch=' + ch.n + (sec !== 'm' ? '&tab=t' : ''));
           a.dataset.id = slot.id;
           a.textContent = slot.title || slot.id;
           if (slot.id === curId) { a.className = 'cur'; a.setAttribute('aria-current', 'page'); }
@@ -242,5 +268,99 @@
     }
   }
 
-  window.PVBook = { BOOK_PATH, SECTIONS, CHAPTERS, loadBook, filled, partFilled, isTask, visibleToStudents, findSlot, figHref, bookHref, safeBack, countItems, figureDef, newSlot, nextSeq, emptyBook, figMeta, studentBack, renderTree, formatNote };
+  // ---------- текст задания (задача / тест / вопрос) ----------
+  // ученикам — без ответа из учебника (key)
+  function studentCopy(slot) {
+    const c = Object.assign({}, slot);
+    delete c.key;
+    return c;
+  }
+  function plainText(slot, max) {
+    const t = String((slot && slot.text) || '').replace(/\[\[(img|chart)\d+\]\]/g, ' ').replace(/[_^]\{([^}]*)\}/g, '$1').replace(/\*+/g, '').replace(/\s+/g, ' ').trim();
+    return max && t.length > max ? t.slice(0, max - 1).replace(/\s+\S*$/, '') + '…' : t;
+  }
+  function imgEl(im, alt) {
+    const a = document.createElement('a');
+    a.className = 'it-img';
+    a.href = im.src; a.target = '_blank'; a.rel = 'noopener';
+    const img = document.createElement('img');
+    img.src = im.src; img.alt = alt || 'Рисунок к заданию'; img.loading = 'lazy'; img.decoding = 'async';
+    if (im.w && im.h) { img.width = im.w; img.height = im.h; }
+    a.appendChild(img);
+    return a;
+  }
+  /* Рисует задание в box. opts: { teacher: true } — показать ответ из учебника (только редактор). */
+  function renderItem(box, slot, opts) {
+    opts = opts || {};
+    box.innerHTML = '';
+    box.classList.add('itembody');
+    const used = { img: new Set(), chart: new Set() };
+    const imgs = slot.imgs || [], charts = slot.charts || [];
+    const addChart = (spec, i) => {
+      const d = document.createElement('div'); d.className = 'it-chart'; d.dataset.chart = String(i);
+      box.appendChild(d);
+      if (window.PVChart) PVChart.render(d, spec); else d.textContent = 'График недоступен.';
+    };
+    const paras = String(slot.text || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+    for (const p of paras) {
+      const tok = /^\[\[(img|chart)(\d+)\]\]$/.exec(p);
+      if (tok) {
+        const i = +tok[2] - 1;
+        if (tok[1] === 'img' && imgs[i]) { box.appendChild(imgEl(imgs[i], (slot.title || '') + ', рисунок ' + (i + 1))); used.img.add(i); }
+        if (tok[1] === 'chart' && charts[i]) { addChart(charts[i], i); used.chart.add(i); }
+        continue;
+      }
+      const el = document.createElement('p');
+      const sub = /^([а-еa-e])\.\s+/.exec(p);
+      el.innerHTML = sub ? '<b>' + sub[1] + '.</b> ' + formatNote(p.slice(sub[0].length)) : formatNote(p);
+      box.appendChild(el);
+    }
+    charts.forEach((c, i) => { if (!used.chart.has(i)) addChart(c, i); });
+    imgs.forEach((im, i) => { if (!used.img.has(i)) box.appendChild(imgEl(im, (slot.title || '') + ', рисунок ' + (i + 1))); });
+    const opt = (slot.options || []).filter(o => o && String(o.t || '').trim());
+    if (opt.length) {
+      const ol = document.createElement('ol'); ol.className = 'it-opts';
+      for (const o of opt) {
+        const li = document.createElement('li');
+        const k = document.createElement('b'); k.textContent = (o.k || '') + ')';
+        const t = document.createElement('span'); t.innerHTML = formatNote(o.t);
+        li.append(k, ' ', t); ol.appendChild(li);
+      }
+      box.appendChild(ol);
+    }
+    if (slot.hint && String(slot.hint).trim()) {
+      const d = document.createElement('details'); d.className = 'it-hint';
+      const s2 = document.createElement('summary'); s2.textContent = 'Подсказка';
+      d.appendChild(s2);
+      for (const t of String(slot.hint).replace(/^Подсказка:\s*/i, '').split(/\n+/).filter(x => x.trim())) { const p = document.createElement('p'); p.innerHTML = formatNote(t); d.appendChild(p); }
+      box.appendChild(d);
+    }
+    if (opts.teacher && slot.key && ((slot.key.text && slot.key.text.trim()) || (slot.key.imgs || []).length)) {
+      const d = document.createElement('details'); d.className = 'it-key';
+      const s2 = document.createElement('summary'); s2.textContent = 'Ответ из учебника (видит только учитель)';
+      d.appendChild(s2);
+      for (const p of String(slot.key.text || '').split(/\n+/).filter(x => x.trim())) { const e = document.createElement('p'); e.innerHTML = formatNote(p); d.appendChild(e); }
+      for (const im of slot.key.imgs || []) d.appendChild(imgEl(im, 'Ответ'));
+      box.appendChild(d);
+    }
+    return box;
+  }
+  let itemCss = false;
+  function ensureItemCss() {
+    if (itemCss || typeof document === 'undefined') return; itemCss = true;
+    const st = document.createElement('style');
+    st.textContent = '.itembody{font-size:16px;line-height:1.5;overflow-wrap:anywhere}.itembody p{margin:0 0 10px}' +
+      '.itembody sub,.itembody sup{font-size:.75em;line-height:0}' +
+      '.itembody .it-img{display:block;margin:10px 0 12px;background:#fff;border-radius:10px;border:1px solid var(--ui-line,#d6dbe4);overflow:hidden;max-width:640px}' +
+      '.itembody .it-img img{display:block;width:100%;height:auto}' +
+      '.itembody .it-opts{list-style:none;margin:8px 0 12px;padding:0;display:grid;gap:6px}' +
+      '.itembody .it-opts li{padding:8px 12px;border-radius:10px;background:var(--ui-acc-soft,#e8efff);display:flex;gap:6px;align-items:baseline}' +
+      '.itembody .it-opts li b{flex:none;min-width:1.4em}' +
+      '.itembody details{margin:10px 0;padding:8px 12px;border-radius:10px;border:1px dashed var(--ui-line,#d6dbe4)}' +
+      '.itembody details summary{cursor:pointer;font-weight:700;min-height:28px}.itembody .it-key{border-color:#f59e0b;background:color-mix(in srgb,#f59e0b 8%,transparent)}';
+    document.head.appendChild(st);
+  }
+  function renderItemStyled(box, slot, opts) { ensureItemCss(); return renderItem(box, slot, opts); }
+
+  window.PVBook = { BOOK_PATH, SECTIONS, TASK_SECS, ALL_SECS, TAB_NAMES, CHAPTERS, loadBook, filled, partFilled, isTask, has3D, hasText, visibleToStudents, findSlot, figHref, itemHref, bookHref, safeBack, countItems, figureDef, newSlot, nextSeq, emptyBook, figMeta, studentBack, renderTree, formatNote, renderItem: renderItemStyled, plainText, studentCopy };
 })();

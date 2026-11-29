@@ -1,6 +1,10 @@
 /* Раскладка файлов по рисункам учебника по имени файла.
    «5.11.2.mae» (разделитель . - _ или пробел): глава 5, рисунок 11, часть 2 → Рис. 5.11 (id 5m11), вариант «Часть 2».
-   «!5.3.1.mae» — задача 3 главы 5 (id 5t3). В условие, если в имени нет «ответ/answer/отв/ans» (тогда — в ответ).
+   Задания (вкладка «Задачи и тесты»), «!» в начале имени:
+     «!5.3.1.mae», «!з5-3-1.mae», «!z5-3-1.mae» — Задача 3 главы 5 (id 5t3; как раньше: «!» без буквы = задача);
+     «!т5-3-1.mae», «!t5-3-1.mae» — Тестовое задание 3 (id 5x3);
+     «!в5-3-1.mae», «!q5-3-1.mae», «!v5-3-1.mae» — Контрольный вопрос 3 (id 5q3).
+   В условие, если в имени нет «ответ/answer/отв/ans» (тогда — в ответ).
    Несколько структур в одном .mae → отдельные варианты «Часть 2.1», «Часть 2.2», … (#ct=1, #ct=2 …).
    Ничего не удаляет: пустые рисунки заполняет, в заполненные добавляет; тот же файл заменяет сам себя.
    Работает в браузере (window.PVPlace — редактор учебника) и в Node (tools/import-book-files.mjs). */
@@ -15,7 +19,13 @@
     if (!em) return null;
     let base = raw.slice(0, em.index).trim();
     const task = /^[!！]/.test(base);
-    if (task) base = base.replace(/^[!！]\s*/, '');
+    let kind = null;
+    if (task) {
+      base = base.replace(/^[!！]\s*/, '');
+      const km = /^([зzтtвqv])\s*[.\-_ ]?\s*(?=\d)/i.exec(base);
+      kind = km ? KIND_OF[km[1].toLowerCase()] : 't';
+      if (km) base = base.slice(km[0].length);
+    }
     const m = /^(\d{1,2})\s*([.\-_ ,])\s*(\d{1,3})(?:\s*([.\-_ ,])\s*(\d{1,3}))?(.*)$/.exec(base);
     if (!m) return null;
     const rest = (m[6] || '').replace(/^[\s.\-_,()]+|[\s.\-_,()]+$/g, '');
@@ -23,16 +33,26 @@
     if (task && /(^|[^a-zа-яё])(ответ|отв|answer|ans|ans\d*)([^a-zа-яё]|$)/i.test(rest + ' ')) part = 'ans';
     if (task && /(^|[^a-zа-яё])(условие|усл|cond|condition|q)([^a-zа-яё]|$)/i.test(rest + ' ')) part = 'cond';
     return {
-      task, ch: +m[1], fig: +m[3], sub: m[5] != null ? +m[5] : null, sep: m[2], rest,
+      task, kind, ch: +m[1], fig: +m[3], sub: m[5] != null ? +m[5] : null, sep: m[2], rest,
       ext: em[1].toLowerCase().replace('mae.gz', 'maegz'), part, file: raw
     };
   }
-  function slotId(p) { return p.ch + (p.task ? 't' : 'm') + p.fig; }
-  function cleanFileName(n) { return String(n).replace(/^[!！]\s*/, 'task_').replace(/[^\w.\-а-яё]+/gi, '_').replace(/^_+|_+$/g, '') || 'structure.pdb'; }
+  const KIND_OF = { 'з': 't', z: 't', 'т': 'x', t: 'x', 'в': 'q', q: 'q', v: 'q' };
+  const KIND = {
+    t: { key: 'tasks', one: 'Задача', letter: '' },
+    x: { key: 'tests', one: 'Тестовое задание', letter: 'т' },
+    q: { key: 'questions', one: 'Вопрос', letter: 'в' }
+  };
+  const kindOf = p => (p && p.task ? (KIND[p.kind] ? p.kind : 't') : 'm');
+  function slotId(p) { return p.ch + kindOf(p) + p.fig; }
+  function cleanFileName(n) {
+    n = String(n).replace(/^[!！]\s*([зzтtвqv])\s*[.\-_ ]?\s*(?=\d)/i, (m0, k) => ({ t: 'task_', x: 'test_', q: 'q_' })[KIND_OF[k.toLowerCase()]]);
+    return String(n).replace(/^[!！]\s*/, 'task_').replace(/[^\w.\-а-яё]+/gi, '_').replace(/^_+|_+$/g, '') || 'structure.pdb'; }
   function repoPath(p) { return FILES_DIR + '/ch' + p.ch + '/' + slotId(p) + '/' + cleanFileName(p.file.replace(/\.mae\.gz$/i, '.maegz')); }
-  function newSlot(ch, task, fig) {
+  function newSlot(ch, task, fig, kind) {
     if (!task) return { id: ch + 'm' + fig, title: 'Рис. ' + ch + '.' + fig, caption: '', items: [] };
-    return { id: ch + 't' + fig, title: 'Задача ' + ch + '.' + fig, caption: '', text: '', cond: { items: [] }, ans: { items: [] } };
+    const k = KIND[kind] ? kind : 't';
+    return { id: ch + k + fig, title: KIND[k].one + ' ' + ch + '.' + fig, caption: '', text: '', cond: { items: [] }, ans: { items: [] } };
   }
   function numOf(id) { const m = /(\d+)\D*$/.exec(id); return m ? +m[1] : 1e9; }
   function subOf(it) { const m = /#.*\bsub=([\d.]+)/.exec(it.s || ''); return m ? parseFloat(m[1]) : null; }
@@ -55,12 +75,12 @@
       if (!p) { report.push({ name: e.name, ok: false, why: 'имя не по схеме «глава.рисунок.часть» (например 5.11.2.mae или !5.3.1.mae)' }); continue; }
       const ch = (book.chapters || []).find(c => c.n === p.ch);
       if (!ch) { report.push({ name: e.name, ok: false, why: 'в учебнике нет главы ' + p.ch }); continue; }
-      const key = p.task ? 'tasks' : 'materials';
+      const key = p.task ? KIND[kindOf(p)].key : 'materials';
       const list = (ch[key] = ch[key] || []);
       const id = slotId(p);
       let slot = list.find(s => s.id === id), created = false;
       if (!slot) {
-        slot = newSlot(p.ch, p.task, p.fig);
+        slot = newSlot(p.ch, p.task, p.fig, kindOf(p));
         let at = list.findIndex(s => numOf(s.id) > p.fig);
         if (at < 0) at = list.length;
         if (!opts.dryRun) list.splice(at, 0, slot);
@@ -86,7 +106,7 @@
         return it;
       });
       // порядок: по номеру части; чужие (без номера) — в начале, как были
-      const ordOf = it => { const m = /(?:^|\/)(?:task_)?\d+[.\-_ ]\d+[.\-_ ](\d+)[^/]*$/.exec(String(it.s || '').replace(/#.*$/, '')); const c = /#ct=(\d+)/.exec(it.s || ''); return m ? +m[1] + (c ? +c[1] / 1000 : 0) : -1; };
+      const ordOf = it => { const m = /(?:^|\/)(?:task_|test_|q_)?(?:[зzтtвqv][.\-_ ]?)?\d+[.\-_ ]\d+[.\-_ ](\d+)[^/]*$/i.exec(String(it.s || '').replace(/#.*$/, '')); const c = /#ct=(\d+)/.exec(it.s || ''); return m ? +m[1] + (c ? +c[1] / 1000 : 0) : -1; };
       const occupied = part.items.filter(it => it && it.s).length;
       // тот же файл (тот же путь) или та же часть рисунка (5-11-2 → часть 2) — заменить, остальное не трогать
       const dir = 'pdb:' + path.replace(/[^/]*$/, '');
@@ -100,7 +120,7 @@
       for (const it of all) delete it._ord;
       if (!opts.dryRun) { part.items = all; changed = true; }
       report.push({
-        name: e.name, ok: true, id, title: slot.title, created, task: p.task, part: p.task ? p.part : 'm', sub: p.sub, path,
+        name: e.name, ok: true, id, title: slot.title, created, task: p.task, kind: kindOf(p), part: p.task ? p.part : 'm', sub: p.sub, path,
         variants: made.map(m => m.t), replaced, occupied, cts: cts.length, capFilled,
         note: p.task && p.part === 'cond' && !/усл|cond|q/i.test(p.rest) ? 'задача: положено в «Условие» (в имени нет пометки «ответ»)' : ''
       });
@@ -118,15 +138,18 @@
       const before = s[m.index - 1] || '', after = s[m.index + m[0].length] || '';
       if (/[\d.,]/.test(before) || /\d/.test(after) || (after === '.' && /\d/.test(s[m.index + m[0].length + 1] || ''))) continue;
       const pre = s.slice(0, m.index), rest = (pre + ' ' + s.slice(m.index + m[0].length)).trim();
-      const task = /[!！]/.test(pre) || /(^|[^a-zа-яё])(задача|задание|зад\.?|task)([^a-zа-яё]|$)/i.test(pre);
+      const isTest = /(^|[^a-zа-яё])(тест\S*|test)([^a-zа-яё]|$)/i.test(pre) || /[!！]\s*[тt]\s*[.\-_ ]?\s*$/i.test(pre);
+      const isQ = /(^|[^a-zа-яё])(вопрос\S*|question)([^a-zа-яё]|$)/i.test(pre) || /[!！]\s*[вqv]\s*[.\-_ ]?\s*$/i.test(pre);
+      const task = isTest || isQ || /[!！]/.test(pre) || /(^|[^a-zа-яё])(задача|задание|зад\.?|task)([^a-zа-яё]|$)/i.test(pre);
       const ans = task && /(^|[^a-zа-яё])(ответ|отв|answer|ans)([^a-zа-яё]|$)/i.test(rest);
-      return { task, ch: +m[1], fig: +m[2], sub: m[3] != null ? +m[3] : null, part: ans ? 'ans' : 'cond', rest, found: m[0] };
+      return { task, kind: task ? (isTest ? 'x' : isQ ? 'q' : 't') : null, ch: +m[1], fig: +m[2], sub: m[3] != null ? +m[3] : null, part: ans ? 'ans' : 'cond', rest, found: m[0] };
     }
     return null;
   }
-  function numKey(n) { return n ? (n.task ? '!' : '') + n.ch + '-' + n.fig + (n.sub != null ? '-' + n.sub : '') + (n.task ? ':' + n.part : '') : ''; }
-  function canonName(n, ext) { return (n.task ? '!' : '') + n.ch + '-' + n.fig + (n.sub != null ? '-' + n.sub : '') + (n.task && n.part === 'ans' ? '_ответ' : '') + '.' + (ext || 'mae'); }
-  function placeText(n) { return n ? (n.task ? 'Задача ' : 'Рис. ') + n.ch + '.' + n.fig + (n.sub != null ? ', часть ' + n.sub : '') + (n.task ? ' — ' + (n.part === 'ans' ? 'ответ' : 'условие') : ' — материалы') : ''; }
+  const bang = n => (n.task ? '!' + KIND[kindOf(n)].letter : '');
+  function numKey(n) { return n ? bang(n) + n.ch + '-' + n.fig + (n.sub != null ? '-' + n.sub : '') + (n.task ? ':' + n.part : '') : ''; }
+  function canonName(n, ext) { return bang(n) + n.ch + '-' + n.fig + (n.sub != null ? '-' + n.sub : '') + (n.task && n.part === 'ans' ? '_ответ' : '') + '.' + (ext || 'mae'); }
+  function placeText(n) { return n ? (n.task ? KIND[kindOf(n)].one + ' ' : 'Рис. ') + n.ch + '.' + n.fig + (n.sub != null ? ', часть ' + n.sub : '') + (n.task ? ' — ' + (n.part === 'ans' ? 'ответ' : 'условие') : ' — материалы') : ''; }
   /* Как разложить один файл.
      f = { name, cts: [{ title, entryName }] | null }   (cts — только для .mae)
      mode = 'name' | 'title'
@@ -170,7 +193,8 @@
     return rows;
   }
 
-  const api = { parseName, parseTitle, planFile, numKey, canonName, placeText, slotId, repoPath, cleanFileName, place, FILES_DIR, EXT };
+  const NAMING_HELP = 'Рисунок: 5-11-2.mae (глава-рисунок-часть). Задания — с «!»: !5-3-1.mae или !з5-3-1 — задача 3; !т5-3-1 (или !t) — тестовое задание 3; !в5-3-1 (или !q) — контрольный вопрос 3. «_ответ» в имени — в ответ задания.';
+  const api = { NAMING_HELP, KIND, parseName, parseTitle, planFile, numKey, canonName, placeText, slotId, repoPath, cleanFileName, place, FILES_DIR, EXT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.PVPlace = api;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null));

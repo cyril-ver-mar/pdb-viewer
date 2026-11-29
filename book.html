@@ -42,6 +42,21 @@
   .card .tag { display: inline-block; margin-top: 6px; font-size: 12px; color: var(--ui-acc); background: var(--ui-acc-soft); border-radius: 8px; padding: 2px 8px; }
   .empty { padding: 28px 16px; text-align: center; color: var(--ui-muted); background: var(--ui-surface); border: 1px dashed var(--ui-line); border-radius: var(--ui-r-lg); }
   .err { color: #b3261e; }
+  .sec-h { margin: 18px 0 8px; font-size: 17px; display: flex; align-items: baseline; gap: 8px; scroll-margin-top: 72px; }
+  .sec-h:first-child { margin-top: 4px; }
+  .sec-h .n { font-size: 12px; color: var(--ui-acc); background: var(--ui-acc-soft); border-radius: 99px; padding: 2px 8px; }
+  .secnav { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+  .secnav a { font-size: 13px; color: var(--ui-acc); background: var(--ui-acc-soft); border-radius: 99px; padding: 6px 12px; text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
+  .card.test .ico { background: color-mix(in srgb, #8b5cf6 20%, transparent); }
+  .card.quest .ico { background: color-mix(in srgb, #10b981 20%, transparent); }
+  .item { max-width: 760px; margin: 0 auto; }
+  .item h1 { margin-bottom: 12px; }
+  .item .pane { background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); box-shadow: var(--ui-shadow); padding: 16px; }
+  .item .go3d { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 0; min-height: 48px; border-radius: 12px; background: var(--ui-acc); color: #fff; font-weight: 700; text-decoration: none; }
+  .item .pn { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .item .pn a, .item .pn span { min-height: 48px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--ui-line); background: var(--ui-surface); color: inherit; text-decoration: none; font-weight: 600; font-size: 14px; }
+  .item .pn span { opacity: .4; }
+  .item .alltasks { display: block; text-align: center; margin: 12px 0 0; color: var(--ui-acc); font-weight: 600; text-decoration: none; padding: 10px; }
 </style>
 </head>
 <body>
@@ -49,6 +64,7 @@
 <main class="wrap" id="main"><p class="muted">Загружаю…</p></main>
 <script src="assets/sections.js"></script>
 <script src="assets/ui/ui.js"></script>
+<script src="assets/chart.js"></script>
 <script src="assets/book.js"></script>
 <script>
 /* Страница учебника для учеников: book.html — все главы, book.html?ch=4 — одна глава.
@@ -59,6 +75,7 @@
   const q = new URLSearchParams(location.search);
   const CH = parseInt(q.get('ch') || '', 10) || 0;
   let TAB = q.get('tab') === 't' ? 't' : 'm';
+  const ITEM = q.get('item') || '';
   const ALL = q.get('all') === '1';
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const plural = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c);
@@ -74,18 +91,28 @@
     const n = PVBook.countItems(p);
     return n > 1 ? n + ' ' + plural(n, 'структура', 'структуры', 'структур') + ' · переключение' : '';
   }
+  const ICO = { m: '🧪', t: '❓', x: '☑️', q: '💬' };
+  const CLS = { m: '', t: ' task', x: ' test', q: ' quest' };
   function figCard(slot, sec, back) {
-    const task = sec === 't';
-    const a = el('a', 'card' + (task ? ' task' : ''));
-    a.href = PVBook.figHref(slot.id, back);
+    const task = sec !== 'm';
+    const a = el('a', 'card' + CLS[sec]);
+    a.href = PVBook.itemHref(slot, back);
     a.dataset.id = slot.id;
-    a.appendChild(el('span', 'ico', task ? '❓' : '🧪'));
+    a.dataset.sec = sec;
+    a.appendChild(el('span', 'ico', ICO[sec] || '❓'));
     const body = el('span');
     body.appendChild(el('b', '', slot.title || slot.id));
-    if (slot.caption) { const c = el('span', 'cap'); c.innerHTML = PVBook.formatNote(slot.caption); c.title = slot.caption; body.appendChild(c); }
+    const capText = task ? (slot.caption || PVBook.plainText(slot, 220)) : slot.caption;
+    if (capText) { const c = el('span', 'cap'); c.innerHTML = PVBook.formatNote(capText); c.title = capText; body.appendChild(c); }
     let tag = '';
-    if (task) tag = PVBook.partFilled(slot.cond) ? (PVBook.partFilled(slot.ans) ? 'Условие и ответ' : 'Условие') : 'Ответ';
-    else tag = partInfo(slot);
+    if (task) {
+      const bits = [];
+      if (PVBook.has3D(slot)) bits.push(PVBook.partFilled(slot.cond) ? (PVBook.partFilled(slot.ans) ? '3D: условие и ответ' : '3D-модель') : '3D: ответ');
+      if ((slot.options || []).length) bits.push('варианты ответа');
+      if ((slot.charts || []).length) bits.push('интерактивный график');
+      else if ((slot.imgs || []).length) bits.push('с рисунком');
+      tag = bits.join(' · ');
+    } else tag = partInfo(slot);
     if (tag) body.appendChild(el('span', 'tag', tag));
     a.appendChild(body);
     return a;
@@ -100,12 +127,13 @@
     m.appendChild(el('p', 'muted', 'Трёхмерные рисунки и задачи по главам. Модель вращается пальцем, масштаб — двумя пальцами.'));
     const g = el('div', 'grid'); g.id = 'chapters';
     for (const ch of book.chapters) {
-      const nm = (ch.materials || []).filter(PVBook.visibleToStudents).length, nt = (ch.tasks || []).filter(PVBook.visibleToStudents).length;
+      const nm = (ch.materials || []).filter(PVBook.visibleToStudents).length;
+      const nt = PVBook.TASK_SECS.reduce((a, k) => a + (ch[PVBook.SECTIONS[k].key] || []).filter(PVBook.visibleToStudents).length, 0);
       const a = el('a', 'card'); a.href = PVBook.bookHref(ch.n, '', true); a.dataset.ch = ch.n;
       a.appendChild(el('span', 'ico', String(ch.n)));
       const body = el('span');
       body.appendChild(el('b', '', 'Глава ' + ch.n + '. ' + ch.title));
-      body.appendChild(el('span', 'tag', nm + ' ' + plural(nm, 'рисунок', 'рисунка', 'рисунков') + ' · ' + nt + ' ' + plural(nt, 'задача', 'задачи', 'задач')));
+      body.appendChild(el('span', 'tag', nm + ' ' + plural(nm, 'рисунок', 'рисунка', 'рисунков') + ' · ' + nt + ' ' + plural(nt, 'задание', 'задания', 'заданий')));
       a.appendChild(body); g.appendChild(a);
     }
     m.appendChild(g);
@@ -118,13 +146,17 @@
     const m = $('main'); m.innerHTML = '';
     m.appendChild(el('div', 'kicker', book.title + ' · глава ' + ch.n));
     m.appendChild(el('h1', '', ch.title));
-    const lists = { m: (ch.materials || []).filter(PVBook.visibleToStudents), t: (ch.tasks || []).filter(PVBook.visibleToStudents) };
+    const vis = k => (ch[PVBook.SECTIONS[k].key] || []).filter(PVBook.visibleToStudents);
+    const secs = { m: vis('m') };
+    for (const k of PVBook.TASK_SECS) secs[k] = vis(k);
+    const lists = { m: secs.m, t: PVBook.TASK_SECS.reduce((a, k) => a.concat(secs[k]), []) };
     const tabs = el('div', 'ui-seg tabs'); tabs.setAttribute('role', 'tablist');
     const grid = el('div', 'grid figs'); grid.id = 'figs';
+    const wrapT = el('div'); wrapT.id = 'taskSecs';
     const btns = {};
     for (const k of ['m', 't']) {
       const b = el('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.tab = k;
-      b.append(PVBook.SECTIONS[k].name, el('span', 'n', String(lists[k].length)));
+      b.append(PVBook.TAB_NAMES[k], el('span', 'n', String(lists[k].length)));
       b.onclick = () => { TAB = k; show(); };
       btns[k] = b; tabs.appendChild(b);
     }
@@ -133,14 +165,65 @@
       const qs = new URLSearchParams(location.search); if (TAB === 't') qs.set('tab', 't'); else qs.delete('tab');
       history.replaceState(null, '', '?' + qs.toString());
       const back = 'ch=' + ch.n + (TAB === 't' ? '&tab=t' : '') + (ALL ? '&all=1' : '');
-      grid.innerHTML = '';
-      for (const s of lists[TAB]) grid.appendChild(figCard(s, TAB, back));
-      if (!lists[TAB].length) { const e = el('div', 'empty', TAB === 't' ? 'Задачи к этой главе появятся позже.' : 'Рисунки к этой главе появятся позже.'); grid.appendChild(e); }
+      grid.innerHTML = ''; wrapT.innerHTML = '';
+      grid.classList.toggle('hidden', TAB === 't'); wrapT.classList.toggle('hidden', TAB !== 't');
+      grid.style.display = TAB === 't' ? 'none' : ''; wrapT.style.display = TAB === 't' ? '' : 'none';
+      if (TAB === 'm') {
+        for (const s of lists.m) grid.appendChild(figCard(s, 'm', back));
+        if (!lists.m.length) grid.appendChild(el('div', 'empty', 'Рисунки к этой главе появятся позже.'));
+        return;
+      }
+      const present = PVBook.TASK_SECS.filter(k => secs[k].length);
+      if (present.length > 1) {
+        const nav = el('div', 'secnav');
+        for (const k of present) { const a = el('a', '', PVBook.SECTIONS[k].name + ' · ' + secs[k].length); a.href = '#sec-' + k; nav.appendChild(a); }
+        wrapT.appendChild(nav);
+      }
+      for (const k of present) {
+        const h2 = el('h2', 'sec-h'); h2.id = 'sec-' + k; h2.dataset.sec = k;
+        h2.append(PVBook.SECTIONS[k].name, el('span', 'n', String(secs[k].length)));
+        const g = el('div', 'grid figs'); g.dataset.sec = k;
+        for (const s of secs[k]) g.appendChild(figCard(s, k, back));
+        wrapT.append(h2, g);
+      }
+      if (!present.length) wrapT.appendChild(el('div', 'empty', 'Задания к этой главе появятся позже.'));
     }
-    m.append(tabs, grid);
+    m.append(tabs, grid, wrapT);
     show();
   }
+  // отдельное задание без 3D: book.html?item=4x3
+  function renderItemPage(book) {
+    const hit = PVBook.findSlot(book, ITEM);
+    const fig = PVBook.figMeta(ITEM);
+    const backHref = PVBook.studentBack(fig, q.get('bk'));
+    const back = el('a', '', '← Назад'); back.href = backHref; back.id = 'bBack'; back.title = 'К заданиям главы'; $('back').appendChild(back);
+    addHome();
+    const m = $('main'); m.innerHTML = '';
+    if (!hit || !PVBook.visibleToStudents(hit.slot)) { m.appendChild(el('p', 'err', 'Такого задания нет или оно пока скрыто.')); return; }
+    const slot = hit.slot, sec = hit.sec, ch = hit.chapter;
+    document.title = (slot.title || slot.id) + ' — ' + book.title;
+    $('barTitle').textContent = slot.title || slot.id;
+    const wrap = el('article', 'item'); wrap.id = 'item'; wrap.dataset.id = slot.id;
+    wrap.appendChild(el('div', 'kicker', 'Глава ' + ch.n + ' · ' + PVBook.SECTIONS[sec].name));
+    wrap.appendChild(el('h1', '', slot.title || slot.id));
+    if (slot.caption) { const c = el('p', 'muted'); c.innerHTML = PVBook.formatNote(slot.caption); wrap.appendChild(c); }
+    const pane = el('div', 'pane'); pane.id = 'itemBody';
+    PVBook.renderItem(pane, PVBook.studentCopy(slot));
+    wrap.appendChild(pane);
+    if (PVBook.has3D(slot)) { const a = el('a', 'go3d', 'Открыть 3D-модель'); a.href = PVBook.figHref(slot.id, q.get('bk') || ''); wrap.appendChild(a); }
+    const list = (ch[PVBook.SECTIONS[sec].key] || []).filter(PVBook.visibleToStudents);
+    const i = list.indexOf(slot);
+    const bk = q.get('bk') || ('ch=' + ch.n + '&tab=t');
+    const pn = el('nav', 'pn'); pn.setAttribute('aria-label', 'Соседние задания');
+    const prev = list[i - 1], next = list[i + 1];
+    const mk = (s, txt) => { if (!s) return el('span', '', txt); const a = el('a', '', txt); a.href = PVBook.itemHref(s, bk); return a; };
+    pn.append(mk(prev, '← ' + (prev ? prev.title : 'Назад')), mk(next, (next ? next.title : 'Дальше') + ' →'));
+    wrap.appendChild(pn);
+    const all = el('a', 'alltasks', 'Все задания главы ' + ch.n); all.href = backHref; wrap.appendChild(all);
+    m.appendChild(wrap);
+  }
   PVBook.loadBook().then(book => {
+    if (ITEM) return renderItemPage(book);
     if (!CH) return renderBook(book);
     const ch = book.chapters.find(c => c.n === CH);
     if (!ch) { $('main').innerHTML = ''; $('main').appendChild(el('p', 'err', 'Такой главы нет.')); return; }
