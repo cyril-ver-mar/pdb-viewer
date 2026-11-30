@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru" class="ui">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16213a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='14' y='8' width='36' height='48' rx='5' fill='%231d64c8'/%3E%3Cpath d='M22 22h20M22 31h20M22 40h12' stroke='%23fff' stroke-width='4'/%3E%3C/svg%3E">
+<title>Акты внедрения</title>
+<link rel="stylesheet" href="assets/ui/theme.css">
+<link rel="stylesheet" href="assets/complex/complex.css">
+<script>
+(function () {
+  try {
+    var t = localStorage.getItem('ui-theme');
+    if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); }
+})();
+</script>
+</head>
+<body data-ui-title="Акты внедрения">
+<header class="top"><h1>Акты внедрения</h1><nav aria-label="Разделы"><a href="./">← Каталог</a></nav></header>
+<button type="button" data-ui-more data-ui-theme>Тема</button>
+<a href="teacher.html" data-ui-more>Страница учителя</a>
+<main class="cx-wrap">
+  <div class="cx-head"><h2>Акты внедрения</h2><p>Белки и их комплексы с лигандами в 3D — открываются на телефоне и на большом экране.</p></div>
+  <div class="cx-cards" id="cxList"></div>
+  <p class="cx-err" id="cxErr" hidden></p>
+</main>
+<script src="assets/sections.js"></script>
+<script src="assets/ui/ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var box = document.getElementById('cxList');
+  function card(it) {
+    var a = document.createElement('a');
+    a.className = 'cx-card'; a.href = 'complex.html?c=' + encodeURIComponent(it.id);
+    var ico = document.createElement('span'); ico.className = 'ico'; ico.textContent = it.icon || '🧬';
+    var t = document.createElement('span');
+    var b = document.createElement('b'); b.textContent = it.title;
+    t.appendChild(b);
+    if (it.short) { var s = document.createElement('small'); s.textContent = it.short; t.appendChild(s); }
+    if (it.desc) { var d = document.createElement('span'); d.className = 'd'; d.textContent = it.desc; t.appendChild(d); }
+    a.appendChild(ico); a.appendChild(t);
+    return a;
+  }
+  fetch('structures/_vnedrenie/index.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (j) { (j.items || []).forEach(function (it) { box.appendChild(card(it)); }); })
+    .catch(function (e) { var er = document.getElementById('cxErr'); er.hidden = false; er.textContent = 'Не удалось загрузить список: ' + e.message; });
+})();
+</script>
+</body>
+</html>

@@ -14,10 +14,11 @@ const SECTIONS = [
   ['eos.html', 'Уравнения состояния'],
   ['lattice.html', 'Физика кристаллов'],
   ['machines.html', 'Молекулярные машины'],
-  ['supra.html', 'Супрамолекулярная химия']
+  ['supra.html', 'Супрамолекулярная химия'],
+  ['vnedrenie.html', 'Акты внедрения']
 ];
 // ученикам видны только эти два; остальные скрыты флагом hidden в assets/sections.js
-const VISIBLE = ['machines.html', 'supra.html'];
+const VISIBLE = ['machines.html', 'supra.html', 'vnedrenie.html'];
 const HIDDEN = SECTIONS.map(s => s[0]).filter(h => !VISIBLE.includes(h));
 
 const browser = await chromium.launch({
@@ -31,8 +32,8 @@ function check(name, ok, extra) {
 }
 
 // конфиг разделов
-check('sections.js: шесть разделов', PVS.all().length === 6 && SECTIONS.every(([h, t]) => PVS.all().some(x => x.href === h && x.title === t)));
-check('sections.js: видны только Супрамолекулярная химия и Молекулярные машины', JSON.stringify(PVS.visible().map(x => x.href).sort()) === JSON.stringify([...VISIBLE].sort()), PVS.visible().map(x => x.title).join(', '));
+check('sections.js: шесть разделов', PVS.all().length === SECTIONS.length && SECTIONS.every(([h, t]) => PVS.all().some(x => x.href === h && x.title === t)));
+check('sections.js: видны Супрамолекулярная химия, Молекулярные машины, Акты внедрения', JSON.stringify(PVS.visible().map(x => x.href).sort()) === JSON.stringify([...VISIBLE].sort()), PVS.visible().map(x => x.title).join(', '));
 {
   const fs = await import('fs');
   const txt = fs.readFileSync(new URL('../assets/sections.js', import.meta.url), 'utf8');
@@ -60,7 +61,7 @@ const cards = await home.page.$$eval('#secHome a.seccard', els => els.map(a => (
   desc: a.querySelector('.desc') && a.querySelector('.desc').textContent,
   box: a.getBoundingClientRect().width
 })));
-check('на главной две карточки', cards.length === 2, String(cards.length));
+check('на главной карточки видимых разделов', cards.length === VISIBLE.length, String(cards.length));
 for (const [href, title] of SECTIONS.filter(([h]) => VISIBLE.includes(h))) {
   const c = cards.find(x => x.href === href);
   check('карточка ' + title, !!(c && c.title === title && c.desc && c.desc.length > 8 && c.box > 40), c && c.title);
@@ -90,7 +91,7 @@ const deskHome = await open('desk home', desk, '');
 await deskHome.page.waitForSelector('#secHome a.seccard');
 const nDesk = await deskHome.page.locator('#secHome a.seccard').count();
 const wide = await deskHome.page.$eval('#secHome', el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-check('десктоп: две карточки', nDesk === 2, String(nDesk));
+check('десктоп: карточки видимых разделов', nDesk === VISIBLE.length, String(nDesk));
 check('десктоп: сетка карточек', wide >= 2, String(wide));
 await deskHome.ctx.close();
 
@@ -104,13 +105,13 @@ await mol.page.waitForFunction(() => window.pdbViewer && pdbViewer.mv && pdbView
 await mol.page.click('#bSecs');
 await mol.page.waitForSelector('#sheetSecs.open a.seccard');
 const sheetN = await mol.page.locator('#sheetSecs a.seccard').count();
-check('меню Разделы: две ссылки', sheetN === 2, String(sheetN));
+check('меню Разделы: ссылки видимых разделов', sheetN === VISIBLE.length, String(sheetN));
 check('молекула без ошибок консоли', mol.errs.length === 0, mol.errs.slice(0, 3).join(' | '));
 await mol.ctx.close();
 
 const teacher = await open('teacher', phone, 'teacher.html');
 const tLinks = await teacher.page.$$eval('header nav.seclist a', els => els.map(a => [a.getAttribute('href'), a.hasAttribute('data-hidden')]));
-check('учитель: все шесть, четыре с пометкой «скрыт»', SECTIONS.every(([h]) => tLinks.some(l => l[0] === h)) && tLinks.length === 6 && tLinks.filter(l => l[1]).map(l => l[0]).sort().join() === [...HIDDEN].sort().join(), JSON.stringify(tLinks));
+check('учитель: все разделы, четыре с пометкой «скрыт»', SECTIONS.every(([h]) => tLinks.some(l => l[0] === h)) && tLinks.length === SECTIONS.length && tLinks.filter(l => l[1]).map(l => l[0]).sort().join() === [...HIDDEN].sort().join(), JSON.stringify(tLinks));
 await teacher.page.click('.ui-sec-btn button');
 const tMenu = await teacher.page.$$eval('.ui-sec-btn .ui-pop a', els => els.map(a => [a.getAttribute('href'), a.hasAttribute('data-hidden')]));
 check('учитель: меню Разделы — все шесть, скрытые помечены', SECTIONS.every(([h]) => tMenu.some(l => l[0] === h)) && tMenu.filter(l => l[1]).length === 4, JSON.stringify(tMenu));
@@ -128,7 +129,7 @@ await teacher.ctx.route('https://api.github.com/**', async route => {
 });
 await teacher.page.evaluate(() => { const d = document.getElementById('secVisPanel'); d.open = true; d.scrollIntoView(); });
 const rows = await teacher.page.$$eval('#secVisList label', els => els.map(l => [l.getAttribute('data-href'), l.querySelector('input').checked, l.querySelector('.tag').textContent]));
-check('учитель: шесть переключателей, четыре сняты («скрыт»)', rows.length === 6 && rows.filter(r => !r[1] && r[2] === 'скрыт').map(r => r[0]).sort().join() === [...HIDDEN].sort().join(), JSON.stringify(rows));
+check('учитель: шесть переключателей, четыре сняты («скрыт»)', rows.length === SECTIONS.length && rows.filter(r => !r[1] && r[2] === 'скрыт').map(r => r[0]).sort().join() === [...HIDDEN].sort().join(), JSON.stringify(rows));
 check('учитель: «Сохранить» неактивна без изменений', await teacher.page.$eval('#secVisSave', b => b.disabled));
 await teacher.page.click('#secVisList label[data-href="lattice.html"] input');
 check('учитель: после переключения «Сохранить (1)» и поле токена', await teacher.page.$eval('#secVisSave', b => !b.disabled && b.textContent.includes('(1)')) && await teacher.page.$eval('#secVisTok', e => !e.hidden));
@@ -483,7 +484,7 @@ if (SHOTS) {
     await pg.waitForSelector('#secHome a.seccard');
     await pg.waitForTimeout(800);
     const n = await pg.locator('#secHome a.seccard').count();
-    check('[' + name + (br === wk ? ' webkit' : '') + '] снимок: две карточки', n === 2, String(n));
+    check('[' + name + (br === wk ? ' webkit' : '') + '] снимок: карточки видимых разделов', n === VISIBLE.length, String(n));
     await pg.screenshot({ path: SHOTS + '/catalog-two-sections-' + name + '.png' });
     await ctx.close();
   }
