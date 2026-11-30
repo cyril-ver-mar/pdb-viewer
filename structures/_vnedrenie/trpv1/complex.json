@@ -3,11 +3,40 @@
   "short": "TRPV1",
   "desc": "Один и тот же белок и его комплексы с четырьмя лигандами. Лиганд — шарики и палочки, белок — лента; рядом с лигандом можно показать остатки кармана связывания.",
   "_files": "Файлы кладутся в эту папку. Поле file можно оставить пустым: тогда страница ищет base + .pdb, .cif, .mae, .sdf, .mol2, .mol (в этом порядке). Если файл назван иначе — впишите его имя в file.",
-  "protein": { "title": "Белок", "base": "protein", "file": "" },
+  "protein": {
+    "title": "Белок",
+    "base": "protein",
+    "file": "protein.mae"
+  },
   "ligands": [
-    { "id": "amg-9810", "title": "AMG-9810", "base": "amg-9810", "file": "", "carbon": "greenCarbon" },
-    { "id": "sb-705498", "title": "SB-705498", "base": "sb-705498", "file": "", "carbon": "magentaCarbon" },
-    { "id": "sb-366791", "title": "SB-366791", "base": "sb-366791", "file": "", "carbon": "orangeCarbon" },
-    { "id": "compound-1", "title": "Соединение 1", "base": "compound-1", "file": "", "carbon": "cyanCarbon" }
-  ]
+    {
+      "id": "amg-9810",
+      "title": "AMG-9810",
+      "base": "amg-9810",
+      "file": "amg-9810.mae",
+      "carbon": "greenCarbon"
+    },
+    {
+      "id": "sb-705498",
+      "title": "SB-705498",
+      "base": "sb-705498",
+      "file": "sb-705498.mae",
+      "carbon": "magentaCarbon"
+    },
+    {
+      "id": "sb-366791",
+      "title": "SB-366791",
+      "base": "sb-366791",
+      "file": "sb-366791.mae",
+      "carbon": "orangeCarbon"
+    },
+    {
+      "id": "compound-1",
+      "title": "Соединение 1",
+      "base": "compound-1",
+      "file": "compound-1.mae",
+      "carbon": "cyanCarbon"
+    }
+  ],
+  "source": "Белок: 8YCP (TRPV1, тетрамер, цепи A–D), минимизированная структура из Maestro; лиганды — в координатах белка, в ванилоидном кармане между цепями A и C."
 }

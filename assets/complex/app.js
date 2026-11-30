@@ -86,7 +86,14 @@
       if (hit.has(k) || a.x < x0 - d || a.x > x1 + d || a.y < y0 - d || a.y > y1 + d || a.z < z0 - d || a.z > z1 + d) continue;
       for (const b of lig) { const dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z; if (dx * dx + dy * dy + dz * dz <= d2) { hit.add(k); break; } }
     }
-    const out = []; for (const k of hit) out.push(...res.get(k));
+    // неполярные водороды кармана (H у углерода) не рисуем — меньше «ежа» на экране; полярные H остаются
+    const byIdx = new Map(atomsOf(pm).map(a => [a.index, a]));
+    const out = [];
+    for (const k of hit) for (const i of res.get(k)) {
+      const a = byIdx.get(i);
+      if (a && String(a.elem).toUpperCase() === 'H' && (a.bonds || []).some(j => { const b = byIdx.get(j); return b && String(b.elem).toUpperCase() === 'C'; })) continue;
+      out.push(i);
+    }
     return out;
   }
   function cartoon() {
@@ -104,7 +111,9 @@
       const cs = cartoon(); if (S.ligSel) cs.cartoon.opacity = 0.75; // лиганд в кармане не прячется за лентой
       viewer.setStyle({ model: S.pm, resn: AA }, cs);
       // прочие группы белкового файла (кофакторы, исходный лиганд) — тонкие серые палочки, вода скрыта
-      const het = atomsOf(S.pm).filter(a => !AAS.has(String(a.resn).toUpperCase()) && !WATS.has(String(a.resn).toUpperCase())).map(a => a.index);
+      // липиды и прочие группы белкового файла: без водородов у углерода, чтобы не заслоняли карман
+      const pa = atomsOf(S.pm), isCH = a => String(a.elem).toUpperCase() === 'H' && (a.bonds || []).some(j => { const b = pa[j]; return b && String(b.elem).toUpperCase() === 'C'; });
+      const het = pa.filter(a => !AAS.has(String(a.resn).toUpperCase()) && !WATS.has(String(a.resn).toUpperCase()) && !isCH(a)).map(a => a.index);
       if (het.length && !(view.complex)) viewer.setStyle({ model: S.pm, index: het }, { stick: { radius: 0.1, colorscheme: 'grayCarbon' } });
       if (S.pm === protModel && protCount(protModel) < 30) viewer.setStyle({ model: protModel }, { stick: { radius: 0.15 } }); // не белок — палочки
     }
@@ -114,7 +123,7 @@
     }
     if (S.pocket && st.pocket) {
       viewer.addStyle(S.pocket, { stick: { radius: 0.13, colorscheme: 'grayCarbon' } });
-      if (st.labels) viewer.addResLabels(S.pocket, { font: 'sans-serif', fontSize: 12, fontColor: '#111827', showBackground: true, backgroundColor: '#ffffff', backgroundOpacity: 0.8, borderThickness: 0, inFront: true, alignment: 'center' });
+      if (st.labels) viewer.addResLabels(S.pocket, { font: 'sans-serif', fontSize: innerWidth < 600 ? 10 : 12, fontColor: '#111827', showBackground: true, backgroundColor: '#ffffff', backgroundOpacity: 0.8, borderThickness: 0, inFront: true, alignment: 'center' });
       if (st.surf) viewer.addSurface($3Dmol.SurfaceType.VDW, { opacity: 0.45, color: '#93c5fd' }, S.pocket, S.pocket);
     }
     viewer.render();

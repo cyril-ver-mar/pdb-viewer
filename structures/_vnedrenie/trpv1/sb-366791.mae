@@ -1,0 +1,210 @@
+{ 
+ s_m_m2io_version
+ :::
+ 2.0.0 
+} 
+
+f_m_ct { 
+ s_m_title
+ s_m_entry_id
+ s_m_entry_name
+ i_lp_mmshare_version
+ s_epik_input
+ s_epik_cmdline
+ r_lp_tautomer_probability
+ r_epik_Ionization_Penalty
+ r_epik_Ionization_Penalty_Charging
+ r_epik_Ionization_Penalty_Neutral
+ r_epik_State_Penalty
+ r_epik_Charging_Adjusted_Penalty
+ i_epik_Tot_Q
+ i_epik_Tot_abs_Q
+ i_f3d_flags
+ s_lp_Force_Field
+ r_lp_Energy
+ b_lp_Chiralities_Consistent
+ s_lp_Variant
+ s_m_job_name
+ s_st_EZ_1
+ s_i_glide_gridfile
+ i_i_glide_lignum
+ i_i_glide_rotatable_bonds
+ r_i_docking_score
+ r_i_glide_ligand_efficiency
+ r_i_glide_ligand_efficiency_sa
+ r_i_glide_ligand_efficiency_ln
+ r_i_glide_gscore
+ r_i_glide_evdw
+ r_i_glide_ecoul
+ r_i_glide_emodel
+ r_i_glide_energy
+ r_i_glide_einternal
+ i_i_glide_confnum
+ i_i_glide_posenum
+ r_i_glide_eff_state_penalty
+ s_m_source_file
+ i_m_source_file_index
+ r_glide_XP_GScore
+ r_glide_XP_HBond
+ i_glide_XP_PoseRank
+ s_m_subgroupid
+ s_m_subgroup_title
+ b_m_subgroup_collapsed
+ i_m_ct_format
+ :::
+ SB-366791 
+  1781 
+  Structure1762 
+  41011
+  Q2xjMVtjSF1bY0hdYyhbY0hdW2NIXTEpL1tDSF09W0NIXS9DKD1PKVtOSF1jMltjSF1jKFtPSF0pW2NIXVtjSF1bY0hdMg== 
+  J2VwaWtfcHl0aG9uJywgJy1waCcsICc3LjAnLCAnLXRuJywgJzgnLCAnLW1hJywgJzIwMCcsICctaW1hZScsICc8aW5maWxlLm1hZT4nLCAnLW9tYWUnLCAnPG91dGZpbGUubWFlPic= 
+  1
+    0.0035 
+    0.0000 
+    0.0035 
+    0.0000 
+  0
+  0
+  0
+  0
+  OPLS3 
+  22.2670673052702
+  1
+  SB-366791-1 
+  glide-dock_XP_1 
+  5_7_8_9_E 
+  glide-grid_1 
+  2
+  5
+  -5.87981317906353
+  -0.309463851529659
+  -0.825773850831106
+  -1.4906589277003
+  -5.87981317906353
+  -29.1220188140869
+  -2.53400683403015
+  -45.1868681157695
+  -31.6560256481171
+  1.44065260887146
+  1
+  4
+  0
+  ligprep_1.maegz 
+  2
+  -5.87981317906353
+  -0.607192445879853
+  1
+  glide-dock_XP_1_pv1 
+  glide-dock_XP_1_pv1 
+  0
+  2
+ m_depend[9] { 
+  # First column is dependency index #
+  i_m_depend_dependency
+  s_m_depend_property
+  :::
+  1 10 r_lp_tautomer_probability 
+  2 10 r_epik_Ionization_Penalty 
+  3 10 r_epik_Ionization_Penalty_Charging 
+  4 10 r_epik_Ionization_Penalty_Neutral 
+  5 10 r_epik_State_Penalty 
+  6 10 r_epik_Charging_Adjusted_Penalty 
+  7 10 i_epik_Tot_Q 
+  8 30 s_m_job_name 
+  9 10 s_st_EZ_1 
+  :::
+ } 
+ m_atom[31] { 
+  # First column is atom index #
+  i_m_mmod_type
+  r_m_x_coord
+  r_m_y_coord
+  r_m_z_coord
+  i_m_residue_number
+  i_m_color
+  r_m_charge1
+  r_m_charge2
+  i_m_atomic_number
+  i_m_representation
+  s_m_color_rgb
+  i_m_minimize_atom_index
+  r_epik_H2O_pKa
+  r_epik_H2O_pKa_uncertainty
+  :::
+  1 2 132.296570 171.947983 142.034134 900 2 -0.12616 -0.12616 6 3 A0A0A0  1 <> <>
+  2 2 131.183044 171.941452 142.871353 900 2 0.17124 0.17124 6 3 A0A0A0  2 <> <>
+  3 2 131.301285 171.539154 144.199356 900 2 -0.12616 -0.12616 6 3 A0A0A0  3 <> <>
+  4 2 132.538849 171.129425 144.689789 900 2 -0.09669 -0.09669 6 3 A0A0A0  4 <> <>
+  5 2 133.668747 171.147232 143.862610 900 2 -0.11291 -0.11291 6 3 A0A0A0  5 <> <>
+  6 2 133.537674 171.555084 142.531189 900 2 -0.09669 -0.09669 6 3 A0A0A0  6 <> <>
+  7 2 135.001343 170.749878 144.360199 900 2 0.02041 0.02041 6 3 A0A0A0  7 <> <>
+  8 2 135.245041 169.867889 145.356461 900 2 -0.22930 -0.22930 6 3 A0A0A0  8 <> <>
+  9 2 136.569595 169.551376 145.835785 900 2 0.50290 0.50290 6 3 A0A0A0  9 <> <>
+  10 25 137.356186 170.629227 146.050659 900 43 -0.39909 -0.39909 7 3 5757FF  10 <> <>
+  11 15 136.904282 168.387253 146.050644 900 70 -0.51830 -0.51830 8 3 FF2F2F  11   4.330    2.220 
+  12 2 138.685745 170.659332 146.498917 900 2 0.06729 0.06729 6 3 A0A0A0  12 <> <>
+  13 2 139.613510 169.637115 146.246384 900 2 -0.14915 -0.14915 6 3 A0A0A0  13 <> <>
+  14 2 140.924652 169.752274 146.706787 900 2 0.21349 0.21349 6 3 A0A0A0  14 <> <>
+  15 2 141.323395 170.884262 147.415863 900 2 -0.21739 -0.21739 6 3 A0A0A0  15 <> <>
+  16 2 140.410751 171.912399 147.650803 900 2 -0.08501 -0.08501 6 3 A0A0A0  16 <> <>
+  17 2 139.096863 171.801300 147.193924 900 2 -0.15588 -0.15588 6 3 A0A0A0  17 <> <>
+  18 16 141.819000 168.751587 146.450775 900 70 -0.59371 -0.59371 8 3 FF2F2F  18 <> <>
+  19 57 129.647766 172.444534 142.265793 900 9 -0.23534 -0.23534 17 3 006400  19 <> <>
+  20 41 132.199219 172.261795 141.005157 900 21 0.14789 0.14789 1 3 FFFFFF  20 <> <>
+  21 41 130.435822 171.549744 144.845703 900 21 0.14789 0.14789 1 3 FFFFFF  21 <> <>
+  22 41 132.615433 170.809555 145.717255 900 21 0.13941 0.13941 1 3 FFFFFF  22 <> <>
+  23 41 134.396317 171.569763 141.874649 900 21 0.13941 0.13941 1 3 FFFFFF  23 <> <>
+  24 41 135.835083 171.247040 143.880341 900 21 0.15427 0.15427 1 3 FFFFFF  24 <> <>
+  25 41 134.447327 169.334869 145.852768 900 21 0.12873 0.12873 1 3 FFFFFF  25 <> <>
+  26 43 136.895828 171.525146 146.029205 900 21 0.29994 0.29994 1 3 FFFFFF  26  13.655    0.850 
+  27 41 139.335602 168.755875 145.688110 900 21 0.15334 0.15334 1 3 FFFFFF  27 <> <>
+  28 41 142.337723 170.975342 147.775681 900 21 0.13150 0.13150 1 3 FFFFFF  28 <> <>
+  29 41 140.718552 172.792435 148.196304 900 21 0.13589 0.13589 1 3 FFFFFF  29 <> <>
+  30 41 138.401688 172.604965 147.394257 900 21 0.14022 0.14022 1 3 FFFFFF  30 <> <>
+  31 42 142.660950 168.841904 146.910339 900 21 0.44797 0.44797 1 3 FFFFFF  31   9.421    0.754 
+  :::
+ } 
+ m_bond[32] { 
+  # First column is bond index #
+  i_m_from
+  i_m_to
+  i_m_order
+  i_m_from_rep
+  i_m_to_rep
+  :::
+  1 1 2 1 3 3
+  2 1 6 2 3 3
+  3 1 20 1 3 3
+  4 2 3 2 3 3
+  5 2 19 1 3 3
+  6 3 4 1 3 3
+  7 3 21 1 3 3
+  8 4 5 2 3 3
+  9 4 22 1 3 3
+  10 5 6 1 3 3
+  11 5 7 1 3 3
+  12 6 23 1 3 3
+  13 7 8 2 3 3
+  14 7 24 1 3 3
+  15 8 9 1 3 3
+  16 8 25 1 3 3
+  17 9 10 1 3 3
+  18 9 11 2 3 3
+  19 10 12 1 3 3
+  20 10 26 1 3 3
+  21 12 17 1 3 3
+  22 12 13 2 3 3
+  23 13 14 1 3 3
+  24 13 27 1 3 3
+  25 14 15 2 3 3
+  26 14 18 1 3 3
+  27 15 16 1 3 3
+  28 15 28 1 3 3
+  29 16 17 2 3 3
+  30 16 29 1 3 3
+  31 17 30 1 3 3
+  32 18 31 1 3 3
+  :::
+ } 
+} 
+

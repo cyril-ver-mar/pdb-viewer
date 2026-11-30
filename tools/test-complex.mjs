@@ -26,6 +26,10 @@ const HET = ring.map((p, i) => 'HETATM' + String(400 + i).padStart(5) + '  C' + 
 const COMPLEX = CRN.replace(/^END\s*$/m, '') + '\n' + HET + '\nEND\n';
 const MAE = fs.readFileSync(path.join(ROOT, 'structures/_book/files/ch3/3m5/3-5-1.mae'), 'utf8');
 const FILES = { 'protein.pdb': CRN, 'amg-9810.sdf': SDF, 'sb-705498.mae': MAE, 'compound-1.pdb': COMPLEX };
+const CFG = JSON.parse(fs.readFileSync(path.join(ROOT, 'structures/_vnedrenie/trpv1/complex.json'), 'utf8'));
+const cfgWith = files => { const c = JSON.parse(JSON.stringify(CFG)); c.protein.file = files.protein || ''; c.ligands.forEach(l => { l.file = files[l.id] || ''; }); return JSON.stringify(c); };
+const CFG_EMPTY = cfgWith({});
+const CFG_FIX = cfgWith({ protein: 'protein.pdb', 'amg-9810': 'amg-9810.sdf', 'sb-705498': 'sb-705498.mae', 'compound-1': 'compound-1.pdb' });
 
 const chrome = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let wk = null;
@@ -53,8 +57,12 @@ async function run(device, label, br) {
   await shot(p, 'section-' + label + '.png');
 
   // просмотрщик без файлов — заглушка
-  const live = await p.evaluate(async () => { const r = await fetch('structures/_vnedrenie/trpv1/protein.pdb', { method: 'HEAD' }); return r.ok; });
-  if (!live) {
+  await ctx.route('**/structures/_vnedrenie/trpv1/*', route => {
+    const n = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop());
+    if (n === 'complex.json') return route.fulfill({ status: 200, contentType: 'application/json', body: CFG_EMPTY });
+    return route.fulfill({ status: 404, body: 'nope' });
+  });
+  {
     await p.goto(BASE + 'complex.html?c=trpv1', { waitUntil: 'load' }); await ready(p);
     const ph = await p.evaluate(() => ({ vis: !document.getElementById('cxPh').hidden, t: document.getElementById('cxPhT').textContent, p: document.getElementById('cxPhP').textContent, sw: [...document.querySelectorAll('#cxSwitch button')].map(b => b.textContent), title: document.getElementById('cxTitle').textContent, back: document.querySelector('.ui-bar a.ui-back').getAttribute('href') }));
     ok(`[${label}] без файлов: «Файлы ещё не загружены» и ожидаемые имена`, ph.vis && ph.t === 'Файлы ещё не загружены' && /protein\.pdb/.test(ph.p) && /amg-9810\.sdf/.test(ph.p) && /compound-1\.sdf/.test(ph.p), JSON.stringify(ph).slice(0, 300));
@@ -69,10 +77,11 @@ async function run(device, label, br) {
 
   // с файлами (route)
   if (FIXTURES) {
+    await ctx.unrouteAll();
     await ctx.route('**/structures/_vnedrenie/trpv1/*', route => {
       const n = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop());
       if (FILES[n]) return route.fulfill({ status: 200, contentType: 'text/plain', body: FILES[n] });
-      if (n === 'complex.json') return route.continue();
+      if (n === 'complex.json') return route.fulfill({ status: 200, contentType: 'application/json', body: CFG_FIX });
       return route.fulfill({ status: 404, body: 'nope' });
     });
     p = await np();
@@ -99,6 +108,23 @@ async function run(device, label, br) {
     ok(`[${label}] без горизонтальной прокрутки`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     ok(`[${label}] без ошибок консоли (с файлами)`, errs.length === 0, errs.slice(0, 3).join(' | '));
   }
+  // настоящие файлы TRPV1 (8YCP + 4 лиганда, .mae): белок, все 4 комплекса, карман
+  await ctx.unrouteAll();
+  p = await np();
+  const t0 = Date.now();
+  await p.goto(BASE + 'complex.html?c=trpv1', { waitUntil: 'load' }); await ready(p);
+  const tLoad = Date.now() - t0;
+  const r0 = await p.evaluate(() => ({ ph: !document.getElementById('cxPh').hidden, miss: document.querySelectorAll('#cxSwitch button.miss').length, files: Object.values(cxViewer.files).map(f => f && f.name).sort().join(), n: cxViewer.viewer.getModel(0).selectedAtoms({}).length }));
+  ok(`[${label}] настоящие файлы: белок protein.mae (41181 атом), все 4 лиганда, загрузка ${tLoad} мс`, !r0.ph && !r0.miss && r0.files === 'amg-9810.mae,compound-1.mae,protein.mae,sb-366791.mae,sb-705498.mae' && r0.n === 41181, JSON.stringify(r0));
+  if (SHOTS && label !== 'pixel') await shot(p, 'real-protein-' + label + '.png');
+  const WANT = { 'amg-9810': [48, 22], 'sb-705498': [42, 23], 'sb-366791': [31, 21], 'compound-1': [67, 25] };
+  for (const [id, [nl, nr]] of Object.entries(WANT)) {
+    await p.click(`#cxSwitch button[data-id="${id}"]`); await p.waitForTimeout(1200);
+    const r = await p.evaluate(() => { const S = cxViewer.sels(); const v = cxViewer.viewer; const res = new Set(v.selectedAtoms(S.pocket || { index: [] }).map(a => a.chain + a.resi)); return { lig: S.ligSel ? v.selectedAtoms(S.ligSel).length : 0, res: res.size, tyr: res.has('A551'), thr: res.has('A550'), on: cxViewer.state.pocket }; });
+    ok(`[${label}] ${id}: лиганд ${nl} атомов, карман ${nr} остатков (Thr550, Asn551)`, r.lig === nl && r.res === nr && r.tyr && r.thr && r.on, JSON.stringify(r));
+    if (SHOTS && label !== 'pixel') await shot(p, 'real-' + id + '-' + label + '.png');
+  }
+  ok(`[${label}] настоящие файлы: без ошибок консоли`, errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();
 }
 
