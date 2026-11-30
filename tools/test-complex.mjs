@@ -31,6 +31,13 @@ const cfgWith = files => { const c = JSON.parse(JSON.stringify(CFG)); c.protein.
 const CFG_EMPTY = cfgWith({});
 const CFG_FIX = cfgWith({ protein: 'protein.pdb', 'amg-9810': 'amg-9810.sdf', 'sb-705498': 'sb-705498.mae', 'compound-1': 'compound-1.pdb' });
 
+// trpv1.html — копия complex.html, отличаются только <title>, <body> и строка-комментарий
+{
+  const norm = t => t.replace(/<!-- Ссылка для учеников[^\n]*\n/, '').replace(/<title>[^<]*<\/title>/, '').replace(/<body[^>]*>/, '');
+  const A = fs.readFileSync(path.join(ROOT, 'complex.html'), 'utf8'), B = fs.readFileSync(path.join(ROOT, 'trpv1.html'), 'utf8');
+  ok('trpv1.html совпадает с complex.html (кроме title/body)', norm(A) === norm(B));
+  ok('trpv1.html: data-student и data-complex="trpv1"', /<body[^>]*data-complex="trpv1"[^>]*data-student/.test(B));
+}
 const chrome = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let wk = null;
 try { wk = await webkit.launch(); } catch (e) { console.log('webkit недоступен: ' + e.message); }
@@ -125,6 +132,37 @@ async function run(device, label, br) {
     if (SHOTS && label !== 'pixel') await shot(p, 'real-' + id + '-' + label + '.png');
   }
   ok(`[${label}] настоящие файлы: без ошибок консоли`, errs.length === 0, errs.slice(0, 3).join(' | '));
+
+  // ссылка для учеников: trpv1.html (и complex.html?c=trpv1&s=1) — без выхода в каталог, раздел и к учителю
+  const exits = () => p.evaluate(() => {
+    const bad = [...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href')).filter(h => /^(\.\/|index\.html|vnedrenie\.html|teacher\.html|complex\.html|book\.html|https?:)/.test(h) || h === './' || h === '');
+    const more = [...document.querySelectorAll('.ui-bar .ui-more .ui-pop > *')].map(e => e.textContent.trim());
+    return { bad, back: !!document.querySelector('.ui-bar a.ui-back'), secs: !!document.querySelector('.ui-bar .ui-sec-btn'), more, files: !!document.querySelector('details[data-fold="cx-files"]'), student: cxViewer.student, url: location.pathname.split('/').pop() + location.search };
+  });
+  const noExit = r => r.student && !r.bad.length && !r.back && !r.secs && !r.files && r.more.every(t => /тема/i.test(t));
+  await p.goto(BASE + 'trpv1.html', { waitUntil: 'load' }); await ready(p);
+  let e1 = await exits();
+  ok(`[${label}] trpv1.html: нет «←», «Разделы», ссылок в каталог/раздел/к учителю; в «⋯» только тема`, noExit(e1) && e1.url === 'trpv1.html', JSON.stringify(e1));
+  if (SHOTS && label !== 'pixel') await shot(p, 'student-protein-' + label + '.png');
+  await p.click('#cxSwitch button[data-id="amg-9810"]'); await p.waitForTimeout(1200);
+  e1 = await exits();
+  ok(`[${label}] ученик: после выбора лиганда режим сохраняется, адрес trpv1.html?l=amg-9810`, noExit(e1) && e1.url === 'trpv1.html?l=amg-9810', JSON.stringify(e1));
+  if (SHOTS && label !== 'pixel') await shot(p, 'student-amg-9810-' + label + '.png');
+  await p.click('#bReset'); await p.waitForTimeout(800);
+  e1 = await exits();
+  ok(`[${label}] ученик: после «Сброс» режим сохраняется`, noExit(e1) && e1.url === 'trpv1.html?l=amg-9810', JSON.stringify(e1));
+  if (label !== 'pixel') { await p.click('.ui-bar .ui-more > button'); await p.waitForTimeout(300); if (SHOTS) await shot(p, 'student-menu-' + label + '.png'); await p.keyboard.press('Escape'); }
+  await p.goto(BASE + 'trpv1.html?l=sb-705498', { waitUntil: 'load' }); await ready(p);
+  e1 = await exits();
+  ok(`[${label}] ученик: trpv1.html?l=sb-705498 открывает SB-705498`, noExit(e1) && await p.evaluate(() => cxViewer.cur === 'sb-705498' && /SB-705498/.test(document.getElementById('cxBadge').textContent)), JSON.stringify(e1));
+  if (SHOTS && label !== 'pixel') await shot(p, 'student-sb-705498-' + label + '.png');
+  await p.goto(BASE + 'complex.html?c=trpv1&s=1&l=compound-1', { waitUntil: 'load' }); await ready(p);
+  e1 = await exits();
+  ok(`[${label}] ученик: complex.html?c=trpv1&s=1 — тот же режим`, noExit(e1) && await p.evaluate(() => cxViewer.cur === 'compound-1'), JSON.stringify(e1));
+  await p.goto(BASE + 'complex.html?c=trpv1', { waitUntil: 'load' }); await ready(p);
+  e1 = await exits();
+  ok(`[${label}] обычная ссылка для учителя: «←» в раздел есть`, !e1.student && e1.back, JSON.stringify(e1));
+  ok(`[${label}] ученик: без ошибок консоли`, errs.length === 0, errs.slice(0, 3).join(' | '));
   await ctx.close();
 }
 

@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- Ссылка для учеников: копия complex.html (отличаются только <title> и <body>), без выхода в каталог. tools/test-complex.mjs следит, чтобы копия не расходилась. -->
+<html lang="ru" class="ui">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16213a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M10 40c8-20 20-20 22 0s14 20 22 0' fill='none' stroke='%231d64c8' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='22' r='7' fill='%2316a34a'/%3E%3C/svg%3E">
+<title>Ванилоидный рецептор 1-го типа (TRPV1)</title>
+<link rel="stylesheet" href="assets/ui/theme.css">
+<link rel="stylesheet" href="assets/complex/complex.css">
+<script>
+(function () {
+  try {
+    var t = localStorage.getItem('ui-theme');
+    if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); }
+})();
+</script>
+</head>
+<body data-ui-title="TRPV1" data-complex="trpv1" data-student>
+<header class="top"><h1>Акты внедрения</h1><nav aria-label="Разделы"><a href="vnedrenie.html">← Акты внедрения</a></nav></header>
+<button type="button" data-ui-more data-ui-theme>Тема</button>
+<a href="vnedrenie.html" data-ui-more>Все материалы раздела</a>
+<a href="teacher.html" data-ui-more>Страница учителя</a>
+<div class="cx-wrap">
+  <div class="cx-head"><h2 id="cxTitle">Белок и лиганды</h2><p id="cxDesc"></p></div>
+  <main class="ui-pane ui-split">
+    <section class="ui-stage cx-stage card" data-ui-sec="Модель">
+      <div id="cxViewer"></div>
+      <div class="cx-badge" id="cxBadge"></div>
+      <div class="cx-ph" id="cxPh" hidden><span class="big">📂</span><b id="cxPhT">Файлы ещё не загружены</b><p id="cxPhP"></p></div>
+    </section>
+    <div class="ui-controls">
+      <nav class="cx-switch" id="cxSwitch" aria-label="Белок и комплексы"></nav>
+      <div class="cx-tools">
+        <button type="button" id="bPocket" aria-pressed="true">Карман связывания</button>
+        <button type="button" id="bLabels" aria-pressed="true">Подписи остатков</button>
+        <button type="button" id="bSurf" aria-pressed="false">Поверхность кармана</button>
+        <button type="button" id="bFocus">К лиганду</button>
+        <button type="button" id="bWhole">Весь белок</button>
+        <button type="button" id="bSpin" aria-pressed="false">Вращать</button>
+        <button type="button" id="bReset">Сброс</button>
+      </div>
+      <div class="cx-row"><label for="cxColor">Цвет белка</label>
+        <select id="cxColor"><option value="chain">по цепям</option><option value="spectrum">радуга N→C</option><option value="ss">вторичная структура</option><option value="grey">серый</option></select>
+        <label for="cxDist">карман</label>
+        <select id="cxDist"><option value="4">4 Å</option><option value="5" selected>5 Å</option><option value="6">6 Å</option></select>
+      </div>
+      <p class="cx-err" id="cxErr" hidden></p>
+      <details class="card ui-fold" data-fold="cx-info" open data-ui-sec="О комплексе">
+        <summary>О комплексе <small>лиганд и остатки кармана</small></summary>
+        <div class="ui-fold-body cx-info" id="cxInfo"></div>
+      </details>
+      <details class="card ui-fold" data-fold="cx-files" data-ui-sec="Файлы">
+        <summary>Файлы <small>что загружено</small></summary>
+        <div class="ui-fold-body"><ul class="cx-files" id="cxFiles"></ul><p class="cx-note" id="cxFilesNote"></p></div>
+      </details>
+    </div>
+  </main>
+</div>
+<script src="assets/vendor/3Dmol-min.js"></script>
+<script>window.$3Dmol || document.write('<script src="https://cdn.jsdelivr.net/npm/3dmol@2.5.5/build/3Dmol-min.js"><\/script>')</script>
+<script src="assets/3dmol-direct.js"></script>
+<script src="assets/mae.js"></script>
+<script src="assets/sections.js"></script>
+<script src="assets/ui/ui.js"></script>
+<script src="assets/complex/app.js"></script>
+</body>
+</html>

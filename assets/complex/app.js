@@ -5,7 +5,18 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const Q = new URLSearchParams(location.search);
-  const CID = (Q.get('c') || 'trpv1').replace(/[^a-z0-9_-]/gi, '') || 'trpv1';
+  const BODY = document.body;
+  // короткая страница (trpv1.html) задаёт материал в <body data-complex>; иначе ?c=
+  const FIXED = BODY.getAttribute('data-complex') || '';
+  const CID = (FIXED || Q.get('c') || 'trpv1').replace(/[^a-z0-9_-]/gi, '') || 'trpv1';
+  // ссылка для учеников: <body data-student> (trpv1.html) или &s=1 — без выхода в каталог, раздел и на страницу учителя
+  const STUDENT = BODY.hasAttribute('data-student') || Q.get('s') === '1';
+  if (STUDENT) {
+    document.documentElement.classList.add('cx-student');
+    BODY.setAttribute('data-ui-noback', '');
+    // до сборки шапки (ui.js собирает её по DOMContentLoaded): убрать ссылки наружу из «⋯ Ещё» и шапки
+    document.querySelectorAll('a[data-ui-more], header.top nav, details[data-fold="cx-files"]').forEach(el => el.remove());
+  }
   const DIR = 'structures/_vnedrenie/' + CID + '/';
   const FMT = { pdb: 'pdb', ent: 'pdb', cif: 'cif', mmcif: 'cif', mae: 'mae', sdf: 'sdf', mol: 'sdf', mol2: 'mol2', xyz: 'xyz', pdbqt: 'pdbqt' };
   const EXT_PROT = ['pdb', 'cif', 'mae'];
@@ -141,8 +152,9 @@
 
   async function show(id) {
     cur = CFG.ligands.some(l => l.id === id) ? id : 'protein';
-    const q = new URLSearchParams(location.search); q.set('c', CID); if (cur === 'protein') q.delete('l'); else q.set('l', cur);
-    history.replaceState(null, '', location.pathname + '?' + q.toString());
+    const q = new URLSearchParams(location.search); if (!FIXED) q.set('c', CID); if (cur === 'protein') q.delete('l'); else q.set('l', cur);
+    const qs = q.toString();
+    history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
     [...$('cxSwitch').children].forEach(b => b.classList.toggle('on', b.dataset.id === cur));
     [...$('cxSwitch').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.id === cur ? 'true' : 'false'));
     const lig = cur === 'protein' ? null : CFG.ligands.find(l => l.id === cur);
@@ -221,6 +233,7 @@
     box.innerHTML = h;
   }
   function fileList() {
+    if (!$('cxFiles')) return; // у ученика блока «Файлы» нет
     const rows = [{ t: CFG.protein.title || 'Белок', slot: CFG.protein, f: files.protein, ex: EXT_PROT }]
       .concat(CFG.ligands.map(l => ({ t: l.title, slot: l, f: files[l.id], ex: EXT_LIG })));
     $('cxFiles').innerHTML = rows.map(r => '<li><span class="st ' + (r.f ? 'ok">✓' : 'no">—') + '</span><b>' + esc(r.t) + '</b> ' +
@@ -253,7 +266,13 @@
     window.addEventListener('ui-theme', () => { if (viewer) { viewer.setBackgroundColor(bg()); viewer.render(); } });
     window.addEventListener('resize', () => { if (viewer) { viewer.resize(); viewer.render(); } });
   }
+  function studentBar() {
+    // «Разделы» и «←» убраны; в «⋯» остаётся только тема
+    document.querySelectorAll('.ui-bar .ui-sec-btn, .ui-bar a.ui-back, .ui-bar .ui-orig a').forEach(el => el.remove());
+    const t = document.querySelector('.ui-bar .ui-title'); if (t && CFG) t.textContent = CFG.short || CFG.title;
+  }
   function backLink() {
+    if (STUDENT) return studentBar();
     const a = document.querySelector('.ui-bar a.ui-back');
     if (!a) return;
     a.href = 'vnedrenie.html'; a.setAttribute('aria-label', '← Акты внедрения');
@@ -269,7 +288,8 @@
     } catch (e) { err('Не найден материал «' + CID + '»: ' + e.message); $('cxTitle').textContent = 'Материал не найден'; return; }
     $('cxTitle').textContent = CFG.title + (CFG.short ? ' (' + CFG.short + ')' : '');
     $('cxDesc').textContent = CFG.desc || '';
-    document.title = CFG.title + ' — Акты внедрения';
+    document.title = STUDENT ? CFG.title + (CFG.short ? ' (' + CFG.short + ')' : '') : CFG.title + ' — Акты внедрения';
+    if (STUDENT) studentBar();
     viewer = $3Dmol.createViewer($('cxViewer'), (window.gl3dConfig || Object)({ backgroundColor: bg(), antialias: true }));
     wire();
     $('cxBadge').textContent = 'Загрузка…';
@@ -277,7 +297,7 @@
       .concat(CFG.ligands.map(l => fetchFirst(candidates(l, EXT_LIG)).then(f => { files[l.id] = f; })));
     await Promise.all(jobs);
     switcher(); fileList();
-    window.cxViewer = { viewer, files, state: st, cfg: CFG, show, sels: () => sels(), get cur() { return cur; }, get complex() { return !!(view && view.complex); } };
+    window.cxViewer = { student: STUDENT, viewer, files, state: st, cfg: CFG, show, sels: () => sels(), get cur() { return cur; }, get complex() { return !!(view && view.complex); } };
     await show(Q.get('l') || 'protein');
     document.documentElement.classList.add('cx-ready');
   }
