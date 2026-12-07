@@ -53,6 +53,8 @@ try { wk = await webkit.launch(); } catch (e) { console.log('webkit недост
 
 async function run(device, label, br) {
   const ctx = await br.newContext((({ defaultBrowserType, ...d }) => d)(device));
+  const plotlyHits = [];
+  await ctx.route(/cdn\.plot\.ly/, route => { plotlyHits.push(route.request().url()); return route.abort('blockedbyclient'); });
   await ctx.route('**/structures/_book/book.json*', route => route.fulfill({ status: 200, contentType: 'application/json', body: FIX }));
   const errs = [];
   const np = async () => { const p = await ctx.newPage(); p.on('pageerror', e => errs.push('pageerror: ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); }); return p; };
@@ -134,7 +136,10 @@ async function run(device, label, br) {
       JSON.stringify(st).slice(0, 250));
     if (id === '1t1') ok(`[${label}] задача 1.1: спектр ЯМР (canvas)`, st.canvas >= 1, String(st.canvas));
     if (id === '1t2') ok(`[${label}] задача 1.2: два графика форм`, st.canvas >= 2, String(st.canvas));
-    if (id === '1t3') ok(`[${label}] задача 1.3: загружен Plotly`, st.plotly === 'object', 'Plotly=' + st.plotly);
+    if (id === '1t3') {
+      const src = await p.evaluate(() => (document.querySelector('script[src*="plotly"]') || {}).getAttribute('src') || '');
+      ok(`[${label}] задача 1.3: загружен локальный Plotly, без запросов на cdn.plot.ly`, st.plotly === 'object' && /assets\/vendor\/plotly-2\.35\.2\.min\.js$/.test(src) && plotlyHits.length === 0, 'src=' + src + ' hits=' + plotlyHits.join());
+    }
     if (id === '1t4') ok(`[${label}] задача 1.4: графики ИТК (canvas)`, st.canvas >= 2, String(st.canvas));
     ok(`[${label}] ${title}: без горизонтальной прокрутки`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
     if (label === 'iphone') await shot(p, 'task-app-' + id + '-iphone.png');
