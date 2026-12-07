@@ -174,7 +174,7 @@
   // ---------- пустой учебник ----------
   // глава: рисунков, задач, тестовых заданий, контрольных вопросов (по учебнику)
   const CHAPTERS = [
-    [1, 'Основные концепции и терминология супрамолекулярной химии', 16, 3, 10, 9],
+    [1, 'Основные концепции и терминология супрамолекулярной химии', 16, 4, 10, 9],
     [2, 'Супрамолекулярные системы типа «рецептор – субстрат». Процессы молекулярного распознавания', 9, 3, 10, 8],
     [3, 'Межмолекулярные взаимодействия в синтезе молекулярных рецепторов', 20, 3, 10, 8],
     [4, 'Молекулярные рецепторы', 55, 3, 10, 18],
@@ -350,6 +350,11 @@
       }
       box.appendChild(ol);
     }
+    if (slot.app) {
+      const a = document.createElement('a'); a.className = 'it-app'; a.href = slot.app;
+      a.textContent = 'Открыть интерактивную задачу';
+      box.appendChild(a);
+    }
     if (slot.hint && String(slot.hint).trim()) {
       const d = document.createElement('details'); d.className = 'it-hint';
       const s2 = document.createElement('summary'); s2.textContent = 'Подсказка';
@@ -481,6 +486,8 @@
       '.itembody .it-check{min-height:44px;padding:0 20px;border-radius:999px;border:0;background:var(--ui-acc,#2563eb);color:#fff;font:700 16px/1 inherit;font-family:inherit;cursor:pointer}' +
       '.itembody .it-check:disabled{opacity:.45;cursor:default}.itembody .it-quiz.done .it-check{background:transparent;color:var(--ui-acc,#2563eb);border:2px solid currentColor}' +
       '.itembody .it-qres{font-weight:700}.itembody .it-qres.ok{color:#15803d}.itembody .it-qres.bad{color:#b91c1c}.itembody .it-qres.part{color:#b45309}' +
+      '.itembody .it-app{display:flex;align-items:center;justify-content:center;gap:8px;margin:16px 0 4px;min-height:48px;padding:0 18px;border-radius:12px;background:#2563eb;color:#fff;font:700 16px/1 inherit;font-family:inherit;text-decoration:none;box-shadow:0 1px 2px rgba(0,0,0,.15)}' +
+      '.itembody .it-app:focus-visible{outline:3px solid color-mix(in srgb,#2563eb 55%,#fff);outline-offset:2px}' +
       '.itembody .it-ansbtn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:#f59e0b;color:#1f1300;font:700 16px/1 inherit;font-family:inherit;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.15)}' +
       '.itembody .it-ansbtn:focus-visible{outline:3px solid color-mix(in srgb,#f59e0b 55%,#fff);outline-offset:2px}' +
       '.itembody .it-answer.open .it-ansbtn{background:transparent;color:inherit;border:2px solid #f59e0b}' +

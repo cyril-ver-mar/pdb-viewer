@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Задача 1.1. Константа связывания комплекса гость-хозяин</title>
+<style>
+  :root { --primary: #2980b9; --success: #27ae60; --danger: #e74c3c; --bg: #f8f9fa; --panel: #ffffff; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; padding: 20px; background: var(--bg); color: #2c3e50; line-height: 1.6; }
+  .container { max-width: 900px; margin: 0 auto; }
+  h1 { color: var(--primary); text-align: center; margin-bottom: 30px; font-size: 24px; }
+  .problem-box { background: var(--panel); padding: 24px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 20px; }
+  .problem-text { font-size: 16px; line-height: 1.8; margin-bottom: 20px; }
+  .highlight { background: #fff3cd; padding: 2px 6px; border-radius: 3px; font-weight: 600; }
+  
+  .spectrum-container { background: #ffffff; border: 1px solid #dee2e6; border-radius: 8px; padding: 10px; margin: 16px 0; text-align: center; overflow: hidden; }
+  canvas { max-width: 100%; height: auto; border-radius: 4px; display: block; margin: 0 auto; }
+  .spectrum-caption { font-size: 13px; color: #666; margin-top: 8px; font-style: italic; }
+
+  .input-section { background: var(--panel); padding: 24px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 20px; }
+  .input-group { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+  .input-group label { font-weight: 600; font-size: 15px; }
+  
+  .sci-input { display: flex; align-items: center; gap: 8px; }
+  .sci-input input { padding: 10px; border: 2px solid #dee2e6; border-radius: 6px; font-size: 16px; text-align: center; transition: 0.3s; }
+  .sci-input .mantissa { width: 100px; }
+  .sci-input .exponent { width: 70px; }
+  .sci-input input:focus { outline: none; border-color: var(--primary); }
+  .sci-input input.correct { border-color: var(--success); background: #d4edda; }
+  .sci-input input.incorrect { border-color: var(--danger); background: #f8d7da; }
+  .sci-input .unit { font-size: 16px; font-weight: 600; color: #555; }
+
+  .btn { padding: 12px 24px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 15px; margin-right: 10px; margin-top: 10px; transition: 0.2s; }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:hover { background: #2471a3; }
+  .btn-secondary { background: #95a5a6; color: white; }
+  .btn-secondary:hover { background: #7f8c8d; }
+  .btn-success { background: var(--success); color: white; }
+  .btn-success:hover { background: #229954; }
+  
+  .feedback { padding: 12px; border-radius: 6px; margin-top: 16px; font-weight: 600; display: none; }
+  .feedback.correct { background: #d4edda; color: #155724; border-left: 4px solid var(--success); }
+  .feedback.incorrect { background: #f8d7da; color: #721c24; border-left: 4px solid var(--danger); }
+  
+  .solution-box { background: #e8f6f3; padding: 24px; border-radius: 10px; border-left: 4px solid var(--success); margin-top: 20px; display: none; }
+  .solution-box h3 { color: var(--success); margin-top: 0; }
+  .solution-step { margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid #d1ecf1; }
+  .solution-step:last-child { border-bottom: none; }
+  .equation { background: #f1f3f5; padding: 12px; border-radius: 6px; font-family: 'Times New Roman', serif; font-size: 18px; text-align: center; margin: 12px 0; }
+  .hint { font-size: 13px; color: #777; margin-top: 8px; background: #fff3cd; padding: 8px; border-radius: 4px; border-left: 3px solid #ffc107; }
+
+  /* служебная полоска учебника — не часть исходной задачи */
+  .pv-back { position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    margin: -20px -20px 16px; padding: 8px 12px; background: #16213a; }
+  .pv-back a { color: #f4f7fc; background: rgba(255,255,255,.08); border-radius: 10px; min-height: 40px;
+    padding: 0 12px; display: inline-flex; align-items: center; font: 600 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    text-decoration: none; -webkit-tap-highlight-color: transparent; }
+  .pv-back a:hover { background: rgba(255,255,255,.16); }
+  .pv-back .t { color: #f4f7fc; font: 700 16px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    margin-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <nav class="pv-back" aria-label="Навигация учебника"><a href="../book.html?item=1t1&amp;bk=ch=1&amp;tab=t">← Задача 1.1</a><a href="../book.html?ch=1&amp;tab=t">К главе 1</a><span class="t">Задача 1.1</span></nav>
+<h1>🧪 Задача 1.1. Константа связывания комплекса гость-хозяин</h1>
+
+  <div class="problem-box">
+    <div class="problem-text" id="problemText"></div>
+    
+    <div class="spectrum-container">
+      <canvas id="nmrCanvas" width="600" height="320"></canvas>
+      <div class="spectrum-caption">Рис. Фрагмент спектра <sup>1</sup>Н ЯМР. Сверху — интегральная кривая (красная линия). Интегральные интенсивности S₁ и S₂ пропорциональны мольным долям форм.</div>
+    </div>
+  </div>
+
+  <div class="input-section">
+    <h3>Ваш ответ</h3>
+    <div class="input-group">
+      <label>K<sub>a</sub> =</label>
+      <div class="sci-input">
+        <input type="number" id="kaMantissa" class="mantissa" step="0.01" placeholder="1.50">
+        <span style="font-size: 18px; font-weight: bold;">×</span>
+        <span style="font-size: 18px;">10</span>
+        <input type="number" id="kaExponent" class="exponent" step="1" placeholder="3">
+        <span class="unit">М⁻¹</span>
+      </div>
+    </div>
+    
+    <div class="hint">
+      💡 <b>Важно:</b> Допускается погрешность округления в промежуточных расчетах <b>±5%</b>. Введите мантиссу (число от 1 до 9.99) и порядок (целое число).
+    </div>
+    
+    <button class="btn btn-primary" id="checkBtn" onclick="checkAnswer()">✓ Проверить ответ</button>
+    <button class="btn btn-secondary" id="showAnswerBtn" onclick="showSolution()" style="display:none;">📖 Показать решение</button>
+    <button class="btn btn-success" onclick="generateNewProblem()">🔄 Новая задача</button>
+
+    <div class="feedback" id="feedback"></div>
+  </div>
+
+  <div class="solution-box" id="solutionBox">
+    <h3>📝 Подробное решение</h3>
+    <div id="solutionContent"></div>
+  </div>
+</div>
+
+<script>
+let currentProblem = {};
+let attemptMade = false;
+
+const solvents = ['CDCl₃', 'DMSO-d₆', 'CD₃OD', 'D₂O'];
+
+const groupChemicalShifts = {
+    '-NH-CO-':       { min: 7.0, max: 7.8 },
+    '-CH₃':          { min: 0.9, max: 1.3 },
+    '-OH':           { min: 2.5, max: 4.0 },
+    '-NH₂':          { min: 2.0, max: 3.5 },
+    '-COOH':         { min: 11.0, max: 12.5 },
+    '-CH₂-':         { min: 1.3, max: 1.7 },
+    'ароматических': { min: 6.8, max: 7.8 }
+};
+
+// СПЕКТРАЛЬНЫЕ ПРАВИЛА для каждой группы
+// multiplicity: массив возможных мультиплетов (случайный выбор)
+// broadening: коэффициент уширения
+// boundMultiplicity: мультиплет комплекса (может отличаться)
+const groupRules = {
+    '-NH-CO-': {
+        multiplicity: ['квартет', 'триплет', 'дублет'],  // разные варианты coupling
+        boundMultiplicity: ['квартет', 'триплет', 'дублет'],
+        broadening: 1.0
+    },
+    '-CH₃': {
+        multiplicity: ['триплет', 'дублет'],  // триплет (с CH₂) или дублет (с одним H)
+        boundMultiplicity: ['триплет', 'дублет'],
+        broadening: 1.0
+    },
+    '-OH': {
+        multiplicity: ['синглет'],  // всегда уширенный синглет
+        boundMultiplicity: ['синглет'],
+        broadening: 2.5
+    },
+    '-NH₂': {
+        multiplicity: ['синглет'],
+        boundMultiplicity: ['синглет'],
+        broadening: 2.5
+    },
+    '-COOH': {
+        multiplicity: ['синглет'],
+        boundMultiplicity: ['синглет'],
+        broadening: 2.5
+    },
+    '-CH₂-': {
+        multiplicity: ['мультиплет', 'квартет', 'триплет'],  // пентет → мультиплет
+        boundMultiplicity: ['мультиплет', 'квартет', 'триплет'],
+        broadening: 1.0
+    },
+    'ароматических': {
+        multiplicity: ['сложный'],
+        boundMultiplicity: ['сложный_2'],
+        broadening: 1.0
+    }
+};
+
+const multipletPatterns = {
+    'синглет': [1],
+    'дублет': [1, 1],
+    'триплет': [1, 2, 1],
+    'квартет': [1, 3, 3, 1],
+    'мультиплет': [1, 4, 6, 4, 1]  // пентет и выше → мультиплет
+};
+
+function randomInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function randomFloat(min, max) {
+    return Math.random() * (max - min) + min;
+}
+
+function formatSci(n) {
+    if (n === 0) return "0";
+    let exponent = Math.floor(Math.log10(Math.abs(n)));
+    let mantissa = n / Math.pow(10, exponent);
+    mantissa = Math.round(mantissa * 100) / 100;
+    return `${mantissa.toFixed(2)} × 10<sup>${exponent}</sup>`;
+}
+
+function gaussian(x, mu, sigma, amplitude) {
+    return amplitude * Math.exp(-0.5 * Math.pow((x - mu) / sigma, 2));
+}
+
+function getMultipletY(x, centerPPM, baseAmplitude, multName, broadening = 1.0) {
+    const pattern = multipletPatterns[multName] || [1];
+    const J = 0.10;
+    const n = pattern.length;
+    const startOffset = -(n - 1) * J / 2;
+    let y = 0;
+    const sigma = 0.015 * broadening;
+    
+    const normalizedAmp = baseAmplitude / broadening;
+    
+    for (let i = 0; i < n; i++) {
+        const peakPPM = centerPPM + startOffset + i * J;
+        const amp = normalizedAmp * pattern[i];
+        y += gaussian(x, peakPPM, sigma, amp);
+    }
+    return y;
+}
+
+function getAromaticY(x, centerPPM, baseAmplitude, variant = 1) {
+    let y = 0;
+    const sigma = 0.015;
+    
+    if (variant === 1) {
+        y += 1.0 * gaussian(x, centerPPM - 0.08, sigma, baseAmplitude);
+        y += 1.0 * gaussian(x, centerPPM + 0.08, sigma, baseAmplitude);
+        y += 0.7 * gaussian(x, centerPPM - 0.20, sigma, baseAmplitude);
+        y += 1.4 * gaussian(x, centerPPM, sigma, baseAmplitude);
+        y += 0.7 * gaussian(x, centerPPM + 0.20, sigma, baseAmplitude);
+        y += 0.5 * gaussian(x, centerPPM + 0.05, sigma, baseAmplitude);
+    } else {
+        y += 0.9 * gaussian(x, centerPPM - 0.18, sigma, baseAmplitude);
+        y += 1.2 * gaussian(x, centerPPM - 0.06, sigma, baseAmplitude);
+        y += 1.2 * gaussian(x, centerPPM + 0.06, sigma, baseAmplitude);
+        y += 0.9 * gaussian(x, centerPPM + 0.18, sigma, baseAmplitude);
+        y += 0.8 * gaussian(x, centerPPM - 0.12, sigma, baseAmplitude);
+        y += 0.8 * gaussian(x, centerPPM + 0.12, sigma, baseAmplitude);
+    }
+    return y;
+}
+
+function getSignalY(x, centerPPM, baseAmplitude, multName, broadening = 1.0, aromaticVariant = 1) {
+    if (multName === 'сложный' || multName === 'сложный_2') {
+        return getAromaticY(x, centerPPM, baseAmplitude, aromaticVariant);
+    }
+    return getMultipletY(x, centerPPM, baseAmplitude, multName, broadening);
+}
+
+function generateNewProblem() {
+    document.getElementById('kaMantissa').value = '';
+    document.getElementById('kaExponent').value = '';
+    document.getElementById('kaMantissa').className = 'mantissa';
+    document.getElementById('kaExponent').className = 'exponent';
+    document.getElementById('feedback').style.display = 'none';
+    document.getElementById('showAnswerBtn').style.display = 'none';
+    document.getElementById('solutionBox').style.display = 'none';
+    document.getElementById('checkBtn').disabled = false;
+    attemptMade = false;
+
+    const H0_umol = randomFloat(1.0, 3.0); 
+    const G0_umol = randomFloat(1.5, 5.0); 
+    const ratio = randomFloat(0.5, 5.0); 
+    
+    const groups = Object.keys(groupChemicalShifts);
+    const group = groups[randomInt(0, groups.length - 1)];
+    const solvent = solvents[randomInt(0, solvents.length - 1)];
+
+    const shiftRange = groupChemicalShifts[group];
+    const deltaFree = randomFloat(shiftRange.min, shiftRange.max);
+    const deltaShift = 0.6 + Math.random() * 0.3;
+    const deltaBound = deltaFree + deltaShift;
+
+    const H0_M = H0_umol * 1e-6 / 1e-3; 
+    const G0_M = G0_umol * 1e-6 / 1e-3;
+    
+    const HG = H0_M / (ratio + 1);
+    const H_free = H0_M * ratio / (ratio + 1);
+    const G_free = G0_M - HG;
+    const Ka = HG / (H_free * G_free);
+
+    const rules = groupRules[group];
+    
+    // Случайный выбор мультиплета из возможных вариантов
+    const freeMultiplicity = rules.multiplicity[randomInt(0, rules.multiplicity.length - 1)];
+    const boundMultiplicity = rules.boundMultiplicity[randomInt(0, rules.boundMultiplicity.length - 1)];
+    
+    let multiplicityText = '';
+    if (group === 'ароматических') {
+        multiplicityText = 'сложный мультиплет';
+    } else if (rules.broadening > 1) {
+        multiplicityText = `уширенный ${freeMultiplicity}`;
+    } else {
+        multiplicityText = freeMultiplicity;
+    }
+
+    currentProblem = { 
+        H0_umol, G0_umol, ratio, Ka, group, solvent, 
+        H0_M, G0_M, HG, H_free, G_free,
+        deltaFree, deltaBound, multiplicityText, 
+        freeMultiplicity, boundMultiplicity, rules
+    };
+
+    const problemText = `
+        <p>Две молекулы, взаимодействуя в растворе (растворитель <b>${solvent}</b>), образуют комплекс типа «гость – хозяин» со стехиометрическим соотношением <b>1 : 1</b>.</p>
+        <p>Методом <sup>1</sup>Н ЯМР-спектроскопии проанализировали <b>1,0 см³</b> такого раствора, содержащего <b>${H0_umol.toFixed(2)} мкмоль</b> «хозяина» и <b>${G0_umol.toFixed(2)} мкмоль</b> «гостя». Установлено, что в равновесии присутствуют как свободные молекулы «хозяина», так и его комплекс с «гостем».</p>
+        <p>Интегральная интенсивность (суммарная площадь под пиками) <b>S₁</b>, соответствующая группе <b>${group}</b> свободного «хозяина» (<span class="highlight">${multiplicityText}</span>, δ = ${deltaFree.toFixed(2)} м.д.), относится к интенсивности <b>S₂</b> той же группы в составе комплекса (δ = ${deltaBound.toFixed(2)} м.д.) как <b>${ratio.toFixed(2)} : 1</b>.</p>
+        <p><b>Рассчитайте константу связывания (K<sub>a</sub>)</b> для данного комплекса. Температуру примите равной 298 К.</p>
+    `;
+
+    document.getElementById('problemText').innerHTML = problemText;
+    drawSpectrum('nmrCanvas', ratio, deltaFree, deltaBound, group, freeMultiplicity, boundMultiplicity);
+}
+
+function drawSpectrum(canvasId, ratio, ppmFree, ppmBound, group, freeMult, boundMult) {
+    const canvas = document.getElementById(canvasId);
+    const ctx = canvas.getContext('2d');
+    const width = canvas.width;
+    const height = canvas.height;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+
+    const rules = groupRules[group];
+    const ppmMin = Math.min(ppmFree, ppmBound) - 0.5;
+    const ppmMax = Math.max(ppmFree, ppmBound) + 0.5;
+    
+    const xScale = width / (ppmMax - ppmMin);
+    
+    function ppmToX_spectrum(ppm) {
+        return width - (ppm - ppmMin) * xScale;
+    }
+    
+    function ppmToX_integral(ppm) {
+        return (ppm - ppmMin) * xScale;
+    }
+
+    const integralTop = 20;
+    const integralBottom = 110;
+    const spectrumTop = 130;
+    const baselineY = height - 40;
+
+    const ppmStep = 0.005;
+    const ppmValues = [];
+    const intensities = [];
+    for (let ppm = ppmMin; ppm <= ppmMax; ppm += ppmStep) {
+        ppmValues.push(ppm);
+        const I_free = getSignalY(ppm, ppmFree, ratio, freeMult, rules.broadening, 1);
+        const aromaticVariant = (boundMult === 'сложный_2') ? 2 : 1;
+        const I_bound = getSignalY(ppm, ppmBound, 1, boundMult, rules.broadening, aromaticVariant);
+        intensities.push(I_free + I_bound);
+    }
+
+    const integral = [];
+    let sum = 0;
+    for (let I of intensities) {
+        sum += I * ppmStep;
+        integral.push(sum);
+    }
+    const maxIntegral = sum;
+
+    const centerPPM = (ppmFree + ppmBound) / 2;
+    let plateau1Idx = 0;
+    let minI = Infinity;
+    for (let i = 0; i < ppmValues.length; i++) {
+        if (Math.abs(ppmValues[i] - centerPPM) < 0.3 && intensities[i] < minI) {
+            minI = intensities[i];
+            plateau1Idx = i;
+        }
+    }
+    let plateau2Idx = intensities.length - 1;
+    for (let i = intensities.length - 1; i >= 0; i--) {
+        if (ppmValues[i] > Math.max(ppmFree, ppmBound) + 0.25) {
+            plateau2Idx = i;
+            break;
+        }
+    }
+
+    let maxRawY = 0;
+    let maxFreeY = 0, maxFreeX = 0;
+    let maxBoundY = 0, maxBoundX = 0;
+
+    for (let px = 0; px < width; px++) {
+        const ppm = ppmMin + (width - px) / xScale;
+        const yFree = getSignalY(ppm, ppmFree, ratio, freeMult, rules.broadening, 1);
+        const aromaticVariant = (boundMult === 'сложный_2') ? 2 : 1;
+        const yBound = getSignalY(ppm, ppmBound, 1, boundMult, rules.broadening, aromaticVariant);
+        const totalY = yFree + yBound;
+        
+        if (totalY > maxRawY) maxRawY = totalY;
+        if (yFree > maxFreeY) { maxFreeY = yFree; maxFreeX = px; }
+        if (yBound > maxBoundY) { maxBoundY = yBound; maxBoundX = px; }
+    }
+
+    const maxAllowedHeight = baselineY - spectrumTop;
+    const scaleFactor = maxAllowedHeight / maxRawY;
+
+    ctx.beginPath();
+    ctx.strokeStyle = '#e74c3c';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < ppmValues.length; i++) {
+        const x = ppmToX_integral(ppmValues[i]);
+        const y = integralBottom - (integral[i] / maxIntegral) * (integralBottom - integralTop);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = '#c0392b';
+    ctx.font = 'bold 13px Segoe UI';
+    ctx.textAlign = 'center';
+    
+    const intY1 = integralBottom - (integral[plateau1Idx] / maxIntegral) * (integralBottom - integralTop);
+    const intY2 = integralBottom - (integral[plateau2Idx] / maxIntegral) * (integralBottom - integralTop);
+    const xPlateau1 = ppmToX_integral(ppmValues[plateau1Idx]);
+    const xPlateau2 = ppmToX_integral(ppmValues[plateau2Idx]);
+    
+    ctx.beginPath();
+    ctx.strokeStyle = '#c0392b';
+    ctx.lineWidth = 1.5;
+    ctx.moveTo(xPlateau1 - 25, intY1);
+    ctx.lineTo(xPlateau1 + 25, intY1);
+    ctx.stroke();
+    ctx.fillText('S₁', xPlateau1, intY1 - 5);
+    
+    ctx.beginPath();
+    ctx.moveTo(xPlateau2 - 30, intY2);
+    ctx.lineTo(xPlateau2 + 30, intY2);
+    ctx.stroke();
+    ctx.fillText('S₁ + S₂', xPlateau2, intY2 - 5);
+
+    ctx.fillStyle = '#888';
+    ctx.font = 'italic 11px Segoe UI';
+    ctx.textAlign = 'left';
+    ctx.fillText('Интегральная кривая', 5, integralTop + 10);
+
+    ctx.beginPath();
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 2;
+    ctx.moveTo(0, baselineY);
+    ctx.lineTo(width, baselineY);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.strokeStyle = '#2980b9';
+    ctx.lineWidth = 2.5;
+    
+    for (let px = 0; px < width; px++) {
+        const ppm = ppmMin + (width - px) / xScale;
+        const yFree = getSignalY(ppm, ppmFree, ratio, freeMult, rules.broadening, 1);
+        const aromaticVariant = (boundMult === 'сложный_2') ? 2 : 1;
+        const yBound = getSignalY(ppm, ppmBound, 1, boundMult, rules.broadening, aromaticVariant);
+        const rawY = yFree + yBound;
+        const y = baselineY - (rawY * scaleFactor);
+        
+        if (px === 0) ctx.moveTo(px, y);
+        else ctx.lineTo(px, y);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 1;
+    ctx.fillStyle = '#333';
+    ctx.font = '11px Segoe UI';
+    ctx.textAlign = 'center';
+    
+    const range = ppmMax - ppmMin;
+    let tickStep = 0.5;
+    if (range > 3) tickStep = 1.0;
+    
+    const startTick = Math.ceil(ppmMin / tickStep) * tickStep;
+    for (let tick = startTick; tick <= ppmMax; tick += tickStep) {
+        const x = ppmToX_spectrum(tick);
+        ctx.beginPath();
+        ctx.moveTo(x, baselineY);
+        ctx.lineTo(x, baselineY + 5);
+        ctx.stroke();
+        
+        let label = tick.toFixed(1);
+        if (tickStep >= 1.0) label = tick.toFixed(0);
+        ctx.fillText(label, x, baselineY + 18);
+    }
+
+    ctx.textAlign = 'center';
+    
+    ctx.fillStyle = '#e74c3c';
+    ctx.font = 'bold 14px Segoe UI';
+    ctx.fillText('S₁', maxFreeX, baselineY - (maxFreeY * scaleFactor) - 12);
+    
+    ctx.fillStyle = '#27ae60';
+    ctx.font = 'bold 14px Segoe UI';
+    ctx.fillText('S₂', maxBoundX, baselineY - (maxBoundY * scaleFactor) - 12);
+
+    ctx.fillStyle = '#666';
+    ctx.font = '12px Segoe UI';
+    ctx.fillText(`свободный, ${ppmFree.toFixed(2)} м.д.`, ppmToX_spectrum(ppmFree), baselineY + 32);
+    ctx.fillText(`комплекс, ${ppmBound.toFixed(2)} м.д.`, ppmToX_spectrum(ppmBound), baselineY + 32);
+
+    ctx.fillStyle = '#333';
+    ctx.font = '12px Segoe UI';
+    ctx.fillText('δ, м.д. (ppm)', width / 2, height - 5);
+}
+
+function checkAnswer() {
+    const mantissaInput = document.getElementById('kaMantissa');
+    const exponentInput = document.getElementById('kaExponent');
+    const feedback = document.getElementById('feedback');
+    
+    const mVal = parseFloat(mantissaInput.value);
+    const eVal = parseFloat(exponentInput.value);
+
+    if (isNaN(mVal) || isNaN(eVal) || mVal <= 0) {
+        feedback.className = 'feedback incorrect';
+        feedback.textContent = '⚠️ Введите корректные положительные числа для мантиссы и порядка!';
+        feedback.style.display = 'block';
+        return;
+    }
+
+    const userKa = mVal * Math.pow(10, eVal);
+    const trueKa = currentProblem.Ka;
+    
+    const tolerance = 0.05;
+    const relativeError = Math.abs(userKa - trueKa) / trueKa;
+    const isCorrect = relativeError <= tolerance;
+
+    const inputClass = isCorrect ? 'correct' : 'incorrect';
+    mantissaInput.className = `mantissa ${inputClass}`;
+    exponentInput.className = `exponent ${inputClass}`;
+    
+    feedback.className = `feedback ${inputClass}`;
+    
+    if (isCorrect) {
+        feedback.innerHTML = `✅ <b>Правильно!</b> K<sub>a</sub> = ${formatSci(trueKa)} М⁻¹<br>
+            (Ваш ответ: ${formatSci(userKa)} М⁻¹, погрешность: ${(relativeError*100).toFixed(1)}%)`;
+    } else {
+        feedback.innerHTML = `❌ <b>Неправильно.</b> Правильный ответ: K<sub>a</sub> = ${formatSci(trueKa)} М⁻¹<br>
+            (Ваш ответ: ${formatSci(userKa)} М⁻¹, погрешность: ${(relativeError*100).toFixed(1)}%. Проверьте промежуточные вычисления.)`;
+    }
+    
+    feedback.style.display = 'block';
+    attemptMade = true;
+    document.getElementById('showAnswerBtn').style.display = 'inline-block';
+    document.getElementById('checkBtn').disabled = true;
+}
+
+function showSolution() {
+    const p = currentProblem;
+    const solutionHTML = `
+        <div class="solution-step">
+            <b>Шаг 1: Уравнение равновесия и выражение для K<sub>a</sub></b>
+            <div class="equation">H + G ⇌ HG, &nbsp;&nbsp; K<sub>a</sub> = [HG] / ([H]·[G])</div>
+        </div>
+
+        <div class="solution-step">
+            <b>Шаг 2: Начальные концентрации</b>
+            <p>Переводим мкмоль в моль/дм³ (М), учитывая объём 1,0 см³ = 10⁻³ дм³:</p>
+            <div class="equation">[H]₀ = ${formatSci(p.H0_M)} М</div>
+            <div class="equation">[G]₀ = ${formatSci(p.G0_M)} М</div>
+        </div>
+
+        <div class="solution-step">
+            <b>Шаг 3: Использование данных ЯМР</b>
+            <p>Интегральная интенсивность пика пропорциональна концентрации формы. Отношение интенсивностей S₁ (свободный, δ = ${p.deltaFree.toFixed(2)} м.д.) и S₂ (комплекс, δ = ${p.deltaBound.toFixed(2)} м.д.) равно ${p.ratio.toFixed(2)} : 1:</p>
+            <div class="equation">[H] / [HG] = ${p.ratio.toFixed(2)} &nbsp;&nbsp;⇒&nbsp;&nbsp; [H] = ${p.ratio.toFixed(2)} · [HG]</div>
+        </div>
+
+        <div class="solution-step">
+            <b>Шаг 4: Материальный баланс по «хозяину»</b>
+            <div class="equation">[H]₀ = [H] + [HG] = ${p.ratio.toFixed(2)}·[HG] + [HG] = [HG]·(${p.ratio.toFixed(2)} + 1)</div>
+            <div class="equation">[HG] = [H]₀ / ${p.ratio.toFixed(2) + 1} = ${formatSci(p.HG)} М</div>
+            <div class="equation">[H] = [H]₀ − [HG] = ${formatSci(p.H_free)} М</div>
+        </div>
+
+        <div class="solution-step">
+            <b>Шаг 5: Материальный баланс по «гостю»</b>
+            <div class="equation">[G] = [G]₀ − [HG] = ${formatSci(p.G0_M)} − ${formatSci(p.HG)} = ${formatSci(p.G_free)} М</div>
+        </div>
+
+        <div class="solution-step">
+            <b>Шаг 6: Расчёт константы связывания</b>
+            <div class="equation">K<sub>a</sub> = ${formatSci(p.HG)} / (${formatSci(p.H_free)} · ${formatSci(p.G_free)})</div>
+            <div class="equation" style="background: #d4edda; border-left: 4px solid #27ae60;"><b>K<sub>a</sub> = ${formatSci(p.Ka)} М⁻¹</b></div>
+        </div>
+    `;
+
+    document.getElementById('solutionContent').innerHTML = solutionHTML;
+    document.getElementById('solutionBox').style.display = 'block';
+    document.getElementById('solutionBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+window.onload = function() {
+    generateNewProblem();
+};
+</script>
+
+</body>
+</html>

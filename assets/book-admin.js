@@ -771,6 +771,8 @@
     };
     drawCor();
     if (isTest) box.append(corBox);
+    box.append(h('label', { class: 'f' }, 'Интерактивная страница (путь от корня сайта, например tasks/1-1.html)'),
+      h('input', { type: 'text', 'data-f': 'app', value: slot.app || '', oninput: e => { if (e.target.value.trim()) slot.app = e.target.value.trim(); else delete slot.app; markDirty(); later(); } }));
     box.append(h('label', { class: 'f' }, 'Подсказка (у ученика — свёрнута)'),
       h('textarea', { rows: 2, 'data-f': 'hint', oninput: e => { if (e.target.value.trim()) slot.hint = e.target.value; else delete slot.hint; markDirty(); later(); } }, slot.hint || ''));
     box.append(h('label', { class: 'f' }, 'Ответ из учебника — только для учителя: ученикам не показывается (но файл учебника открытый, это не секрет)'),

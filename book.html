@@ -111,6 +111,7 @@
       if (PVBook.student3D(slot, show)) bits.push(PVBook.partFilled(slot.cond) ? (a3 ? '3D: условие и ответ' : '3D-модель') : '3D: ответ');
       if (show !== false && PVBook.hasAnswer(slot)) bits.push('есть ответ');
       if ((slot.options || []).length) bits.push('варианты ответа');
+      if (slot.app) bits.push('интерактивная задача');
       if ((slot.charts || []).length) bits.push('интерактивный график');
       else if ((slot.imgs || []).length) bits.push('с рисунком');
       tag = bits.join(' · ');

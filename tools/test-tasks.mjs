@@ -14,7 +14,7 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: path.joi
 
 // 0. данные и правило имён (Node)
 const REAL = JSON.parse(fs.readFileSync(path.join(ROOT, 'structures/_book/book.json'), 'utf8'));
-const WANT = { 1: [3, 10, 9], 2: [3, 10, 8], 3: [3, 10, 8], 4: [4, 10, 18], 5: [2, 10, 8] };
+const WANT = { 1: [4, 10, 9], 2: [3, 10, 8], 3: [3, 10, 8], 4: [4, 10, 18], 5: [2, 10, 8] };
 for (const c of REAL.chapters) {
   const got = [c.tasks.length, c.tests.length, c.questions.length];
   ok(`book.json: глава ${c.n} — задачи/тесты/вопросы ${got.join('/')}`, got.join('/') === WANT[c.n].join('/'));
@@ -24,6 +24,10 @@ for (const c of REAL.chapters) {
 }
 const x12 = REAL.chapters[0].tests[1];
 ok('1x2: график изотерм (4 кривые, H0 = 1 мМ) вместо рисунка из учебника', x12.charts && x12.charts[0].type === 'isotherm' && x12.charts[0].Ks.join() === '1000,10000,100000,1000000' && x12.charts[0].H0 === 1 && /\[\[chart1\]\]/.test(x12.text));
+ok('задачи 1.1–1.4: интерактивные страницы', ['1t1','1t2','1t3','1t4'].every((id,i) => {
+  const t = REAL.chapters[0].tasks.find(s => s.id === id);
+  return t && t.app === 'tasks/1-' + (i+1) + '.html' && fs.existsSync(path.join(ROOT, t.app));
+}));
 ok('демо-задача сохранена как 4t4', (s => s && s.cond.items.length === 1 && s.ans.items.length === 1)(REAL.chapters[3].tasks.find(s => s.id === '4t4')));
 const require = createRequire(import.meta.url);
 globalThis.window = globalThis.window || {};
@@ -59,7 +63,7 @@ async function run(device, label, br) {
   await p.waitForSelector('#taskSecs .card');
   const secs = await p.$$eval('#taskSecs h2.sec-h', els => els.map(e => e.id + ':' + e.textContent));
   const cnt = await p.$$eval('#taskSecs .grid', gs => gs.map(g => g.querySelectorAll('.card').length));
-  ok(`[${label}] глава 1: три раздела — Задачи, Тестовые задания, Контрольные вопросы`, secs.length === 3 && /sec-t:Задачи/.test(secs[0]) && /sec-x:Тестовые задания/.test(secs[1]) && /sec-q:Контрольные вопросы/.test(secs[2]) && cnt.join() === '3,10,9', secs.join(' | ') + ' ' + cnt.join());
+  ok(`[${label}] глава 1: три раздела — Задачи, Тестовые задания, Контрольные вопросы`, secs.length === 3 && /sec-t:Задачи/.test(secs[0]) && /sec-x:Тестовые задания/.test(secs[1]) && /sec-q:Контрольные вопросы/.test(secs[2]) && cnt.join() === '4,10,9', secs.join(' | ') + ' ' + cnt.join());
   ok(`[${label}] глава 1: навигация по разделам`, await p.locator('.secnav a').count() === 3);
   ok(`[${label}] глава 1: без горизонтальной прокрутки`, await noHScroll(p));
   if (label !== 'pixel') await shot(p, `tasks-tab-${label}.png`);
@@ -107,6 +111,54 @@ async function run(device, label, br) {
   if (label === 'iphone') { await p.evaluate(() => { document.querySelector('#itemBody .it-ansbtn').scrollIntoView({ block: 'start' }); scrollBy(0, -80); }); await shot(p, 'answer-open-problem-iphone.png'); }
   await p.goto(BASE + 'book.html?item=1q1', { waitUntil: 'load' }); await p.waitForSelector('#itemBody');
   ok(`[${label}] вопрос 1.1 без ответа в учебнике — кнопки «Ответ» нет`, await p.locator('.it-ansbtn').count() === 0);
+  // интерактивные страницы задач 1.1–1.3
+  const apps = await p.evaluate(() => {
+    const out = {};
+    return fetch('structures/_book/book.json').then(() => 0);
+  });
+  for (const [id, href, title] of [['1t1','tasks/1-1.html','Задача 1.1'],['1t2','tasks/1-2.html','Задача 1.2'],['1t3','tasks/1-3.html','Задача 1.3'],['1t4','tasks/1-4.html','Задача 1.4']]) {
+    await p.goto(BASE + 'book.html?item=' + id, { waitUntil: 'load' }); await p.waitForSelector('#itemBody .it-app');
+    const a = await p.$eval('#itemBody .it-app', e => ({ href: e.getAttribute('href'), t: e.textContent }));
+    ok(`[${label}] ${title}: кнопка «Открыть интерактивную задачу»`, a.href === href && /интерактивную задачу/.test(a.t), JSON.stringify(a));
+    await p.click('#itemBody .it-app');
+    await p.waitForURL(new RegExp(href.replace('.', '\\.')), { timeout: 15000 });
+    const st = await p.evaluate(() => ({
+      back: [...document.querySelectorAll('.pv-back a')].map(a => [a.getAttribute('href'), a.textContent]),
+      title: document.title,
+      h1: (document.querySelector('h1') || {}).textContent || '',
+      canvas: document.querySelectorAll('canvas').length,
+      plotly: typeof Plotly
+    }));
+    ok(`[${label}] ${title}: страница открывается, «←» к заданию и «К главе 1»`,
+      st.back.some(x => /item=/.test(x[0]) && /Задача/.test(x[1])) && st.back.some(x => /ch=1/.test(x[0]) && /главе 1/.test(x[1])) && st.title.startsWith(title),
+      JSON.stringify(st).slice(0, 250));
+    if (id === '1t1') ok(`[${label}] задача 1.1: спектр ЯМР (canvas)`, st.canvas >= 1, String(st.canvas));
+    if (id === '1t2') ok(`[${label}] задача 1.2: два графика форм`, st.canvas >= 2, String(st.canvas));
+    if (id === '1t3') ok(`[${label}] задача 1.3: загружен Plotly`, st.plotly === 'object', 'Plotly=' + st.plotly);
+    if (id === '1t4') ok(`[${label}] задача 1.4: графики ИТК (canvas)`, st.canvas >= 2, String(st.canvas));
+    ok(`[${label}] ${title}: без горизонтальной прокрутки`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+    if (label === 'iphone') await shot(p, 'task-app-' + id + '-iphone.png');
+    if (label === 'desk' && id === '1t1') await shot(p, 'task-app-' + id + '-desk.png');
+    const errsNow = errs.filter(e => !/favicon|Failed to load resource/.test(e));
+    ok(`[${label}] ${title}: нет ошибок консоли`, errsNow.length === 0, errsNow.slice(0, 3).join(' | '));
+    errs.length = 0;
+    if (id === '1t1') {
+      await p.click('#checkBtn');
+      const fb = await p.evaluate(() => (document.querySelector('#feedback, .feedback') || {}).textContent || document.body.innerText);
+      ok(`[${label}] задача 1.1: «Проверить» отвечает (пустое поле — предупреждение или результат)`, /мантисс|порядок|Правильн|Неправильн|Введите/.test(fb), (fb||'').slice(0, 80));
+    }
+    if (id === '1t2') {
+      const before = await p.evaluate(() => document.getElementById('logK1Value').textContent);
+      await p.evaluate(() => { const s = document.getElementById('logK1'); s.value = '5'; s.dispatchEvent(new Event('input')); });
+      const after = await p.evaluate(() => document.getElementById('logK1Value').textContent);
+      ok(`[${label}] задача 1.2: ползунок log K₁ меняет график`, after !== before && /5/.test(after), before + ' → ' + after);
+    }
+    if (id === '1t4') {
+      const has = await p.evaluate(() => !!document.getElementById('rawCanvas') && !!document.getElementById('intCanvas') && !!document.getElementById('animProgress'));
+      ok(`[${label}] задача 1.4: полотно сырых данных, интеграл и анимация`, has);
+    }
+    await p.goBack();
+  }
 
   // 4. график изотерм в тесте 1.2
   await p.goto(BASE + 'book.html?item=1x2', { waitUntil: 'load' }); await p.waitForSelector('#itemBody .pvchart svg');
@@ -172,7 +224,7 @@ async function run(device, label, br) {
     await a.waitForFunction(() => window.bookAdmin && bookAdmin.book, null, { timeout: 20000 });
     await a.evaluate(() => { localStorage.removeItem('book-admin-draft'); });
     const tabs = await a.$$eval('#secTabs [data-sec]', els => els.map(e => e.textContent));
-    ok(`[${label}] редактор: 4 раздела главы`, tabs.length === 4 && /Материалы/.test(tabs[0]) && /^Задачи \(3\)/.test(tabs[1]) && /Тестовые задания \(10\)/.test(tabs[2]) && /Контрольные вопросы и задания \(9\)/.test(tabs[3]), tabs.join(' | '));
+    ok(`[${label}] редактор: 4 раздела главы`, tabs.length === 4 && /Материалы/.test(tabs[0]) && /^Задачи \(4\)/.test(tabs[1]) && /Тестовые задания \(10\)/.test(tabs[2]) && /Контрольные вопросы и задания \(9\)/.test(tabs[3]), tabs.join(' | '));
     ok(`[${label}] редактор: правило имён для трёх разделов в «Загрузить файлы по именам»`, await a.$eval('#namingHelp', e => /!т5-3-1/.test(e.textContent) && /!в5-3-1/.test(e.textContent) && /!з5-3-1/.test(e.textContent)));
     await a.click('#secTabs [data-sec="x"]');
     await a.click('.slot[data-id="1x2"] [data-act=edit]');
