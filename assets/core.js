@@ -9,7 +9,7 @@
   const COLORS = { auto: 'Авто', element: 'По элементам', chain: 'По цепям', spectrum: 'Радуга (N→C)', ss: 'Вторичная структура', charge: 'По заряду', hp: 'Гидрофобность' };
   const LABELS = { off: 'Нет', atoms: 'Атомы', res: 'Остатки' };
   const REPS = { '': '1×1×1', '2x2x2': '2×2×2', '3x3x3': '3×3×3' };
-  const DEFAULTS = { style: 'auto', color: 'auto', bg: 'ffffff', spin: '0', labels: 'off', surface: '0', sop: '0.6', water: '0', h: '1', lock: '0', title: '', view: '', fmt: '', cell: '0', rep: '', addh: '0', ix: '', ixsel: 'all', ixch: '', ixres: '', ixrad: '8', scol: '', ssel: 'all', sch: '', sres: '', meas: '', mcol: '1', msc: '1' };
+  const DEFAULTS = { style: 'auto', color: 'auto', bg: 'ffffff', spin: '0', labels: 'off', surface: '0', sop: '0.6', water: '0', h: '1', lock: '0', title: '', view: '', fmt: '', cell: '0', rep: '', addh: '0', ix: '', ixsel: 'all', ixch: '', ixres: '', ixrad: '8', scol: '', ssel: 'all', sch: '', sres: '', meas: '', mcol: '1', msc: '1', orb: '' };
   const MEAS_NEED = { d: 2, a: 3, t: 4 };
   const MEAS_NAME = { d: 'Расстояние', a: 'Угол', t: 'Двугранный угол' };
 
@@ -677,6 +677,9 @@
       this.chargeMethod = '';
       this.hWarn = '';
       this._ixShapes = [];
+      this._orbShapes = [];
+      this._orbMap = null;
+      this._orbPath = '';
       this.meas = [];
       this.pick = [];
       this.measMode = null;
@@ -759,10 +762,30 @@
       if (view) { v.zoomTo(); v.setView(view); v.render(); }
       return this.stats;
     }
+    async ensureOrbitals() {
+      const path = String(this.o.orb || '').trim();
+      if (!path) {
+        this._orbMap = null; this._orbPath = '';
+        if (window.PVOrbitals) this._orbShapes = PVOrbitals.clear(this.viewer, this._orbShapes);
+        return;
+      }
+      if (path === this._orbPath && this._orbMap) return;
+      if (!window.PVOrbitals) return;
+      this._orbMap = await PVOrbitals.fetchMap(path, fetchText);
+      this._orbPath = path;
+    }
+    _drawOrbitals() {
+      if (!window.PVOrbitals) return;
+      if (!String(this.o.orb || '').trim() || !this._orbMap) {
+        this._orbShapes = PVOrbitals.clear(this.viewer, this._orbShapes);
+        return;
+      }
+      this._orbShapes = PVOrbitals.draw(this.viewer, this._orbMap, this._orbShapes);
+    }
     _rebuild(mode) {
       const v = this.viewer;
       v.clear();
-      this.scene = null; this._zobShapes = [];
+      this.scene = null; this._zobShapes = []; this._orbShapes = [];
       if (this._fmt === 'mae') {
         // Maestro: атомы, связи и сцена (цвета, представление, видимость, связи нулевого порядка)
         if (!window.PVMae) throw new Error('Не подключён assets/mae.js');
@@ -1163,6 +1186,17 @@
         v.addResLabels({ not: { resn: WATERS }, atom: ['CA', "C1'"] }, { fontSize: 10, fontColor: dark ? 'white' : 'black', backgroundColor: dark ? 'black' : 'white', backgroundOpacity: 0.6, inFront: true });
       }
       if (this.scene) this._drawScene(maeStyle, maeCol, style);
+      const orbWant = String(o.orb || '').trim();
+      if (!orbWant && this._orbPath) { this._orbPath = ''; this._orbMap = null; }
+      this._drawOrbitals();
+      if (orbWant && orbWant !== this._orbPath) {
+        this.ensureOrbitals().then(() => {
+          if (String(this.o.orb || '').trim() !== orbWant) return;
+          this._drawOrbitals();
+          this.viewer.render();
+          if (this.onDecorate) this.onDecorate();
+        }).catch(e => { console.warn(e); });
+      }
       this._drawCell();
       const ixNow = [o.ix, o.ixsel, o.ixch, o.ixres, o.ixrad].join('|');
       if (ixNow !== this._ixSig) { this._ixSig = ixNow; this._drawIx(); }
