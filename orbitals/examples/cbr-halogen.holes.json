@@ -1,0 +1,22 @@
+{
+  "app": "pdb-viewer-sigma-holes",
+  "version": 1,
+  "structure": {
+    "source": "demo",
+    "note": "Учебный пример C–Br до загрузки CIF/PDB"
+  },
+  "holes": [
+    {
+      "id": "xb-cbr",
+      "kind": "halogen",
+      "label": "σ-дырка Br",
+      "atom": { "elem": "Br", "xyz": [0.9, 0, 0], "serial": 1 },
+      "donorBond": { "elem": "C", "xyz": [-1.1, 0, 0], "serial": 2 },
+      "axis": [1, 0, 0],
+      "position": [1.85, 0, 0],
+      "surfaceRadius": 0.95,
+      "VsMax": 0.035
+    }
+  ],
+  "surface": { "mode": "sites" }
+}

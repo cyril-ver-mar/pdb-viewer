@@ -1,0 +1,987 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Редактор орбиталей 3D</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:13px;color:#1d2433;background:#eef1f6}
+#app{display:flex;height:100%}
+#panel{width:330px;min-width:330px;height:100%;overflow-y:auto;background:#fff;border-right:1px solid #d8dde6;padding:8px 10px 40px}
+#panel h1{font-size:16px;margin:4px 0 8px}
+details{border:1px solid #e1e5ec;border-radius:8px;margin:6px 0;background:#fafbfd}
+summary{cursor:pointer;padding:7px 9px;font-weight:600;user-select:none}
+details>.body{padding:4px 9px 9px}
+.row{display:flex;align-items:center;gap:6px;margin:4px 0;flex-wrap:wrap}
+.row label{min-width:92px;color:#4a5468}
+.row label.w{min-width:0}
+input[type=number]{width:64px;padding:3px 4px;border:1px solid #c9d0db;border-radius:5px}
+input[type=text],select{padding:3px 5px;border:1px solid #c9d0db;border-radius:5px;max-width:170px}
+input[type=range]{flex:1;min-width:90px}
+input[type=color]{width:36px;height:24px;padding:0;border:1px solid #c9d0db;border-radius:4px;background:none}
+button{padding:5px 9px;border:1px solid #b9c2d0;background:#f4f6fa;border-radius:6px;cursor:pointer;font-size:12.5px}
+button:hover{background:#e6ebf3}
+button.primary{background:#2f6fde;color:#fff;border-color:#2f6fde}
+button.primary:hover{background:#255bb8}
+button.danger{color:#b3261e}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#objlist{max-height:200px;overflow-y:auto;border:1px solid #e1e5ec;border-radius:6px;background:#fff}
+#objlist div{padding:4px 7px;cursor:pointer;border-bottom:1px solid #f0f2f6;display:flex;justify-content:space-between}
+#objlist div.sel{background:#dbe7ff}
+#objlist small{color:#8590a3}
+#view{flex:1;position:relative;overflow:hidden}
+#view.checker{background-image:linear-gradient(45deg,#ccc 25%,transparent 25%),linear-gradient(-45deg,#ccc 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ccc 75%),linear-gradient(-45deg,transparent 75%,#ccc 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0;background-color:#fff}
+#view canvas{display:block}
+#toolbar{position:absolute;top:8px;left:8px;right:8px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+#toolbar .grp{display:flex;gap:2px;background:rgba(255,255,255,.92);padding:3px;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.15);pointer-events:auto}
+#toolbar button{border:none;background:transparent}
+#toolbar button.on{background:#2f6fde;color:#fff}
+#status{position:absolute;bottom:8px;left:8px;background:rgba(255,255,255,.9);padding:4px 8px;border-radius:6px;font-size:12px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.hint{color:#7a8396;font-size:11.5px;margin:3px 0}
+.sep{height:1px;background:#e6e9ef;margin:7px 0}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:10}
+#modal .box{background:#fff;border-radius:10px;padding:16px;max-width:520px;width:92%;max-height:90%;overflow:auto}
+#modal img{display:block;margin:8px auto;max-width:100%;image-rendering:pixelated}
+textarea{width:100%;font-size:11px}
+#busy{position:fixed;inset:0;background:rgba(255,255,255,.55);display:none;align-items:center;justify-content:center;font-size:16px;z-index:20}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="app">
+<aside id="panel">
+  <h1>⚛ Редактор орбиталей 3D</h1>
+  <details open><summary>Добавить объект</summary><div class="body">
+    <div class="row"><select id="addType"></select><button class="primary" id="btnAddOrb">+ Орбиталь</button></div>
+    <div class="row"><button id="btnAddAtom">+ Ядро (атом)</button><button id="btnAddAxes">+ Оси координат</button></div>
+    <div class="hint">Одиночная гибридная орбиталь направлена вдоль +X; поверните её гизмо или полями.</div>
+  </div></details>
+  <details open><summary>Готовые сцены (перекрывание)</summary><div class="body">
+    <div class="grid2" id="presets"></div>
+    <div class="sep"></div>
+    <div class="row"><label class="w"><input type="checkbox" id="ovShow"> Показать область перекрывания</label></div>
+    <div class="row"><label>Цвет области</label><input type="color" id="ovColor" value="#ffd400"><button id="ovUpdate">Обновить</button></div>
+    <div class="hint">Область, где перекрываются орбитали разных атомов (пересечение их поверхностей). После перемещения нажмите «Обновить».</div>
+  </div></details>
+  <details open><summary>σ-дырки на поверхности атомов</summary><div class="body">
+    <div class="hint">Карта положения σ-дырок (галогенные, халькогенные, пниктогеновые, тетрельные связи). Формат JSON совместим с PDB Viewer; после передачи рентгенструктур дырки ставятся на поверхность отдельных атомов.</div>
+    <div class="grid2" id="holePresets"></div>
+    <div class="sep"></div>
+    <div class="row"><label class="w"><input type="checkbox" id="shShow" checked> Показать σ-дырки</label></div>
+    <div class="row"><label class="w"><input type="checkbox" id="shSurf" checked> Подкраска поверхности (Vs)</label></div>
+    <div class="row"><button id="btnHoleLoad">Открыть карту JSON…</button><input type="file" id="holeFile" accept=".json,application/json" style="display:none"></div>
+    <div class="row"><button id="btnHoleClear" class="danger">Убрать дырки</button><a class="hint" href="sigma-holes.schema.json" target="_blank" rel="noopener">схема формата</a></div>
+    <div class="hint" id="shStatus">Карт не загружено. Демо-сцены ниже строят учебные дырки без CIF/PDB.</div>
+  </div></details>
+  <details open><summary>Объекты сцены</summary><div class="body">
+    <div id="objlist"></div>
+    <div class="row"><button id="btnDup">Дублировать</button><button id="btnDel" class="danger">Удалить</button><button id="btnClear" class="danger">Очистить всё</button></div>
+  </div></details>
+  <details open id="propsBox"><summary>Свойства выбранного</summary><div class="body" id="props"></div></details>
+  <details><summary>Вид и сцена</summary><div class="body">
+    <div class="row"><label>Фон</label><select id="bgMode"><option value="white">Белый (печать)</option><option value="light">Светло-серый</option><option value="dark">Тёмный</option><option value="black">Чёрный</option><option value="custom">Свой цвет</option><option value="transparent">Прозрачный</option></select><input type="color" id="bgColor" value="#ffffff"></div>
+    <div class="row"><label>Освещение</label><input type="range" id="lightInt" min="0" max="3" step="0.05" value="1"></div>
+    <div class="row"><label>Отражения</label><input type="range" id="envInt" min="0" max="2" step="0.05" value="0.9"></div>
+    <div class="row"><label>Форма орбиталей</label><select id="orbStyle"><option value="tb" selected>Учебная (капли)</option><option value="phys">Физическая (изоповерхность ψ)</option></select></div>
+    <div class="row"><label>Вытянутость долей</label><select id="tbN"><option value="1">1 (шары)</option><option value="1.5">1.5</option><option value="2" selected>2 (как в учебнике)</option><option value="3">3 (узкие)</option></select></div>
+    <div class="hint">Учебная форма: r = |Y(θ,φ)|ⁿ. Физическая: поверхность постоянной |ψ| водородоподобной функции.</div>
+    <div class="row"><label>Качество сетки</label><select id="quality"><option value="48">Быстро (48)</option><option value="72" selected>Норма (72)</option><option value="110">Высокое (110)</option></select></div>
+    <div class="row"><label>Поле зрения</label><input type="range" id="fov" min="10" max="80" step="1" value="35"></div>
+    <div class="row"><label class="w"><input type="checkbox" id="showGizmo" checked> Показывать гизмо</label></div>
+  </div></details>
+  <details open><summary>Экспорт картинки (PNG)</summary><div class="body">
+    <div class="row"><label>Размер</label><select id="expMode"><option value="mult">Множитель окна</option><option value="exact">Точный размер</option></select></div>
+    <div class="row" id="expMultRow"><label>Множитель</label><select id="expMult"><option>1</option><option>2</option><option selected>4</option><option>8</option></select><span id="expMultInfo" class="hint"></span></div>
+    <div class="row" id="expExactRow" style="display:none"><label>Ш × В, px</label><input type="number" id="expW" value="4000" min="16" max="16000"> × <input type="number" id="expH" value="3000" min="16" max="16000"></div>
+    <div class="row"><label class="w"><input type="checkbox" id="expTransp"> Прозрачный фон</label></div>
+    <div class="row"><button class="primary" id="btnPNG">Сохранить PNG</button></div>
+  </div></details>
+  <details><summary>Экспорт 3D-модели (STL / OBJ)</summary><div class="body">
+    <div class="row"><label>Что</label><select id="cadWhat"><option value="sel">Выбранный объект</option><option value="all">Вся сцена (орбитали)</option></select></div>
+    <div class="row"><label>1 ед. сцены =</label><input type="number" id="cadMM" value="10" step="1" min="0.1"> мм</div>
+    <div class="row"><label class="w"><input type="checkbox" id="cadNuclei"> Включить ядра (шарики)</label></div>
+    <div class="row"><button id="btnSTL">STL (бинарный)</button><button id="btnOBJ">OBJ</button></div>
+    <div class="hint">Орбиталь масштаба 1 ≈ 20 мм при 10 мм/ед. Набор гибридных орбиталей экспортируется как одно объединённое тело.</div>
+  </div></details>
+  <details><summary>Сохранить / открыть сцену</summary><div class="body">
+    <div class="row"><button id="btnSave">Скачать JSON</button><button id="btnLoad">Открыть JSON…</button><input type="file" id="fileIn" accept=".json,application/json" style="display:none"></div>
+    <div class="row"><button id="btnLink">Ссылка + QR-код</button></div>
+    <div class="hint">Открыть сцену по ссылке: <code>index.html#s=…</code> (сцена внутри ссылки) или <code>index.html?scene=URL_к_JSON</code> (например, файл на GitHub).</div>
+  </div></details>
+</aside>
+<main id="view">
+  <div id="toolbar">
+    <div class="grp"><button data-mode="translate" class="on" title="Перемещение (W)">↔ Двигать</button><button data-mode="rotate" title="Поворот (E)">⟳ Вращать</button><button data-mode="scale" title="Масштаб (R)">⤢ Масштаб</button><button id="btnSpace" title="Мировые / локальные оси гизмо">мир</button></div>
+    <div class="grp"><button data-view="front">Спереди</button><button data-view="top">Сверху</button><button data-view="side">Сбоку</button><button data-view="iso">Изометрия</button><button data-view="persp34">3/4</button><button id="btnFit">Вписать</button></div>
+    <div class="grp"><button id="btnProj">Перспектива</button></div>
+  </div>
+  <div id="status">Загрузка…</div>
+</main>
+</div>
+<div id="modal"><div class="box" id="modalBox"></div></div>
+<div id="busy">Подождите…</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
+
+const $ = id => document.getElementById(id);
+const DEG = Math.PI / 180;
+const SQ3 = Math.sqrt(3), T = 1/SQ3;
+const TB_N = { n: 2 };   // показатель «вытянутости» долей в учебном виде
+function status(t){ $('status').textContent = t; }
+
+/* ===== 1. Волновые функции (слейтеровские радиальные части × реальные угловые) ===== */
+function hyb(sFrac){ const a = Math.sqrt(sFrac), b = Math.sqrt(1 - sFrac);
+  // ψ = r·e^{-r/2}(a·Y00 + b·Y10)  ∝  e^{-r/2}(a·r + b·√3·x)
+  return (x,y,z,r) => (a*r + b*SQ3*x) * Math.exp(-r/2); }
+function hybA(sFrac){ const a = Math.sqrt(sFrac), b = Math.sqrt(1 - sFrac), n = a + b*SQ3; return (x,y,z) => (a + b*SQ3*x)/n; }
+// phys: изоповерхность |ψ| = iso·max (водородоподобные/слейтеровские функции)
+// tb («учебный» вид): ψ = sign(A)·|A|^n·e^{-r} — каплевидные доли, сходящиеся в ядре, как на рисунках в учебниках
+const ORB = {
+  s:      { fam:'s', iso:0.25, f:(x,y,z,r)=>Math.exp(-r), A:()=>1 },
+  px:     { fam:'p', iso:0.16, f:(x,y,z,r)=>x*Math.exp(-r/2), A:(x,y,z)=>x },
+  py:     { fam:'p', iso:0.16, f:(x,y,z,r)=>y*Math.exp(-r/2), A:(x,y,z)=>y },
+  pz:     { fam:'p', iso:0.16, f:(x,y,z,r)=>z*Math.exp(-r/2), A:(x,y,z)=>z },
+  dxy:    { fam:'d', iso:0.16, f:(x,y,z,r)=>x*y*Math.exp(-r/2), A:(x,y,z)=>2*x*y },
+  dxz:    { fam:'d', iso:0.16, f:(x,y,z,r)=>x*z*Math.exp(-r/2), A:(x,y,z)=>2*x*z },
+  dyz:    { fam:'d', iso:0.16, f:(x,y,z,r)=>y*z*Math.exp(-r/2), A:(x,y,z)=>2*y*z },
+  dx2y2:  { fam:'d', iso:0.16, f:(x,y,z,r)=>0.5*(x*x-y*y)*Math.exp(-r/2), A:(x,y,z)=>x*x-y*y },
+  dz2:    { fam:'d', iso:0.16, f:(x,y,z,r)=>(2*z*z-x*x-y*y)/(2*SQ3)*Math.exp(-r/2), A:(x,y,z)=>(3*z*z-1)/2 },
+  h_sp:   { fam:'h', iso:0.22, f:hyb(1/2), A:hybA(1/2) },
+  h_sp2:  { fam:'h', iso:0.22, f:hyb(1/3), A:hybA(1/3) },
+  h_sp3:  { fam:'h', iso:0.22, f:hyb(1/4), A:hybA(1/4) },
+  h_sp3d: { fam:'h', iso:0.22, f:hyb(1/5), A:hybA(1/5) },
+  h_sp3d2:{ fam:'h', iso:0.22, f:hyb(1/6), A:hybA(1/6) },
+};
+const tri = a => [Math.cos(a*DEG), Math.sin(a*DEG), 0];
+const SETS = {
+  sp:    { label:'набор sp (2 шт., 180°)',      h:'h_sp',    dirs:[[1,0,0],[-1,0,0]] },
+  sp2:   { label:'набор sp² (3 шт., 120°)',     h:'h_sp2',   dirs:[tri(0),tri(120),tri(240)] },
+  sp3:   { label:'набор sp³ (4 шт., 109,5°)',   h:'h_sp3',   dirs:[[T,T,T],[T,-T,-T],[-T,T,-T],[-T,-T,T]] },
+  sp3d:  { label:'набор sp³d (5 шт., ТБП)',     h:'h_sp3d',  dirs:[[0,0,1],[0,0,-1],tri(0),tri(120),tri(240)] },
+  sp3d2: { label:'набор sp³d² (6 шт., октаэдр)',h:'h_sp3d2', dirs:[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]] },
+};
+const TYPE_LABEL = { s:'s', px:'pₓ', py:'p (y)', pz:'p (z)', dxy:'d (xy)', dxz:'d (xz)', dyz:'d (yz)', dx2y2:'d (x²−y²)', dz2:'d (z²)',
+  h_sp:'sp — одна гибридная', h_sp2:'sp² — одна гибридная', h_sp3:'sp³ — одна гибридная', h_sp3d:'sp³d — одна гибридная', h_sp3d2:'sp³d² — одна гибридная',
+  sp:SETS.sp.label, sp2:SETS.sp2.label, sp3:SETS.sp3.label, sp3d:SETS.sp3d.label, sp3d2:SETS.sp3d2.label };
+TYPE_LABEL.px = 'p (x)';
+const FAM_COLORS = { s:['#f5b941','#4a90e2'], p:['#e8564a','#3d7fe0'], d:['#9b59b6','#16a085'], h:['#2fbf71','#3d7fe0'] };
+function famOf(type){ return SETS[type] ? 'h' : ORB[type].fam; }
+
+/* ----- Марширующие тетраэдры: замкнутые (водонепроницаемые) сетки ----- */
+const CO = [[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
+const TETS = [[0,5,1,6],[0,1,2,6],[0,2,3,6],[0,3,7,6],[0,7,4,6],[0,4,5,6]];
+function sampleField(fn, c, L, N){
+  const vals = new Float32Array(N*N*N), h = 2*L/(N-1); let p = 0;
+  for (let k=0;k<N;k++){ const z=c[2]-L+k*h;
+    for (let j=0;j<N;j++){ const y=c[1]-L+j*h;
+      for (let i=0;i<N;i++){ const x=c[0]-L+i*h; vals[p++] = fn(x,y,z); } } }
+  return { vals, N, c, L, h };
+}
+function marchTets(F, iso, sign, gradFn){
+  const { vals, N, c, L, h } = F, NN = N*N, NNN = NN*N;
+  const pos = [], idx = [], map = new Map();
+  const gp = (g, out) => { const i=g%N, j=((g/N)|0)%N, k=(g/NN)|0; out[0]=c[0]-L+i*h; out[1]=c[1]-L+j*h; out[2]=c[2]-L+k*h; return out; };
+  const A=[0,0,0], B=[0,0,0], cg = new Int32Array(8), cv = new Float64Array(8);
+  function vert(a, b){
+    const key = a < b ? a*NNN + b : b*NNN + a;
+    let id = map.get(key); if (id !== undefined) return id;
+    const va = sign*vals[a], vb = sign*vals[b], t = (iso - va) / (vb - va);
+    gp(a, A); gp(b, B);
+    pos.push(A[0]+t*(B[0]-A[0]), A[1]+t*(B[1]-A[1]), A[2]+t*(B[2]-A[2]));
+    id = pos.length/3 - 1; map.set(key, id); return id;
+  }
+  function addTri(i0,i1,i2, dx,dy,dz){
+    const ax=pos[i0*3],ay=pos[i0*3+1],az=pos[i0*3+2];
+    const ux=pos[i1*3]-ax, uy=pos[i1*3+1]-ay, uz=pos[i1*3+2]-az, vx=pos[i2*3]-ax, vy=pos[i2*3+1]-ay, vz=pos[i2*3+2]-az;
+    const nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+    if (nx*nx+ny*ny+nz*nz < 1e-24*h*h*h*h) return;
+    if (nx*dx+ny*dy+nz*dz >= 0) idx.push(i0,i1,i2); else idx.push(i0,i2,i1);
+  }
+  const ins=[0,0,0,0], outs=[0,0,0,0];
+  for (let k=0;k<N-1;k++) for (let j=0;j<N-1;j++) for (let i=0;i<N-1;i++){
+    const base = i + j*N + k*NN; let anyIn=false, anyOut=false;
+    for (let q=0;q<8;q++){ const g = base + CO[q][0] + CO[q][1]*N + CO[q][2]*NN; cg[q]=g; const v=sign*vals[g]; cv[q]=v; if (v>iso) anyIn=true; else anyOut=true; }
+    if (!anyIn || !anyOut) continue;
+    for (const tt of TETS){
+      let ni=0, no=0;
+      for (const q of tt){ if (cv[q]>iso) ins[ni++]=q; else outs[no++]=q; }
+      if (ni===0 || no===0) continue;
+      let dx=0,dy=0,dz=0;
+      for (let m=0;m<no;m++){ const o=CO[outs[m]]; dx+=o[0]/no; dy+=o[1]/no; dz+=o[2]/no; }
+      for (let m=0;m<ni;m++){ const o=CO[ins[m]]; dx-=o[0]/ni; dy-=o[1]/ni; dz-=o[2]/ni; }
+      if (ni===1){ const a=cg[ins[0]]; addTri(vert(a,cg[outs[0]]), vert(a,cg[outs[1]]), vert(a,cg[outs[2]]), dx,dy,dz); }
+      else if (ni===3){ const a=cg[outs[0]]; addTri(vert(cg[ins[0]],a), vert(cg[ins[1]],a), vert(cg[ins[2]],a), dx,dy,dz); }
+      else { const a=cg[ins[0]], b=cg[ins[1]], cc=cg[outs[0]], d=cg[outs[1]];
+        const v1=vert(a,cc), v2=vert(a,d), v3=vert(b,d), v4=vert(b,cc);
+        addTri(v1,v2,v3,dx,dy,dz); addTri(v1,v3,v4,dx,dy,dz); }
+    }
+  }
+  const positions = new Float32Array(pos); let normals = null;
+  if (gradFn){
+    normals = new Float32Array(pos.length); const e = h*0.35;
+    for (let v=0; v<pos.length; v+=3){
+      const x=pos[v],y=pos[v+1],z=pos[v+2];
+      let gx=gradFn(x+e,y,z)-gradFn(x-e,y,z), gy=gradFn(x,y+e,z)-gradFn(x,y-e,z), gz=gradFn(x,y,z+e)-gradFn(x,y,z-e);
+      gx*=-sign; gy*=-sign; gz*=-sign; const l=Math.hypot(gx,gy,gz)||1;
+      normals[v]=gx/l; normals[v+1]=gy/l; normals[v+2]=gz/l;
+    }
+  }
+  return { positions, normals, index: idx };
+}
+function makeGeometry(parts, scale){
+  let nv=0, ni=0; for (const p of parts){ nv+=p.positions.length; ni+=p.index.length; }
+  const P=new Float32Array(nv), Nn=new Float32Array(nv), I=new Uint32Array(ni);
+  const g = new THREE.BufferGeometry(); let ov=0, oi=0;
+  parts.forEach((p, gi) => {
+    for (let q=0;q<p.positions.length;q++) P[ov+q]=p.positions[q]*scale;
+    if (p.normals) Nn.set(p.normals, ov);
+    const base = ov/3; for (let q=0;q<p.index.length;q++) I[oi+q]=p.index[q]+base;
+    g.addGroup(oi, p.index.length, gi); ov+=p.positions.length; oi+=p.index.length;
+  });
+  g.setAttribute('position', new THREE.BufferAttribute(P,3));
+  g.setAttribute('normal', new THREE.BufferAttribute(Nn,3));
+  g.setIndex(new THREE.BufferAttribute(I,1));
+  if (!parts.every(p=>p.normals)) g.computeVertexNormals();
+  g.computeBoundingSphere(); g.computeBoundingBox();
+  return g;
+}
+function fibDirs(n){ const d=[]; const ga=Math.PI*(3-Math.sqrt(5));
+  for (let i=0;i<n;i++){ const y=1-2*(i+0.5)/n, r=Math.sqrt(1-y*y), t=ga*i; d.push([Math.cos(t)*r, y, Math.sin(t)*r]); }
+  d.push([1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[T,T,T],[-T,-T,-T]); return d; }
+const DIRS = fibDirs(1500);
+const infoCache = {};
+let STYLE = 'tb';
+function orbitalInfo(type){
+  const ck = STYLE + (STYLE === 'tb' ? TB_N.n : '') + ':' + type;
+  if (infoCache[ck]) return infoCache[ck];
+  const d = ORB[type]; let f, isoFrac;
+  if (STYLE === 'phys'){ f = (x,y,z)=>d.f(x,y,z,Math.sqrt(x*x+y*y+z*z)); isoFrac = d.iso; }
+  else {
+    // «учебный» вид: полярная поверхность r = |A(θ,φ)|^n  (как классические рисунки |Y|² в учебниках)
+    const n = d.fam === 's' ? 1 : d.fam === 'h' ? TB_N.n + 1 : TB_N.n;   // гибриды чуть более вытянуты
+    f = (x,y,z) => { const r = Math.sqrt(x*x+y*y+z*z); if (r < 1e-9) return d.fam === 's' ? 1e9 : 0; const A = d.A(x/r,y/r,z/r); return (A < 0 ? -1 : 1)*Math.pow(Math.abs(A), n)/r; };
+    let rm = 0; for (const u of DIRS){ const v = Math.pow(Math.abs(d.A(u[0],u[1],u[2])), n); if (v > rm) rm = v; }
+    return infoCache[ck] = { f, iso: 1, rmax: rm, norm: 1/rm, geos:{} };
+  }
+  let max = Math.abs(f(0,0,0)); const RM = 40, steps = 400;
+  for (const u of DIRS) for (let s=1;s<=steps;s++){ const r=RM*s/steps; const v=Math.abs(f(u[0]*r,u[1]*r,u[2]*r)); if (v>max) max=v; }
+  const iso = isoFrac*max; let rmax = 0;
+  for (const u of DIRS) for (let s=steps;s>=1;s--){ const r=RM*s/steps; if (Math.abs(f(u[0]*r,u[1]*r,u[2]*r))>iso){ if (r>rmax) rmax=r; break; } }
+  rmax += RM/steps;
+  return infoCache[ck] = { f, iso, rmax, norm: 1/rmax, geos:{} };
+}
+function orbitalGeometry(type, res){
+  const info = orbitalInfo(type);
+  if (info.geos[res]) return info.geos[res];
+  const F = sampleField(info.f, [0,0,0], info.rmax*1.06, res);
+  const geo = makeGeometry([marchTets(F, info.iso, 1, info.f), marchTets(F, info.iso, -1, info.f)], info.norm);
+  geo.userData.shared = true;
+  return info.geos[res] = geo;
+}
+// Для САПР: замкнутые тела. Набор гибридов = одно объединённое тело (поле max|ψk|).
+// В учебном виде доли чуть отодвинуты от центра (δ) и соединены шариком-ядром — без «точечных» касаний,
+// поэтому каждое тело — корректное многообразие, пригодное для САПР и 3D-печати.
+const cadCache = {};
+const CAD_GAP = 0.03, CAD_CORE = 0.075;
+function cadGeometry(type, res){
+  const key = STYLE+TB_N.n+type+'_'+res; if (cadCache[key]) return cadCache[key];
+  const S = SETS[type], info = orbitalInfo(S ? S.h : type);
+  const R = S ? S.dirs.map(d => new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1,0,0), new THREE.Vector3(...d).normalize())).invert()) : null;
+  const v = new THREE.Vector3(), tb = STYLE === 'tb' && famOf(type) !== 's', rm = info.rmax;
+  const one = tb ? (x,y,z) => { const r = Math.sqrt(x*x+y*y+z*z); return Math.abs(info.f(x,y,z))*r/(r + CAD_GAP*rm); } : (x,y,z) => Math.abs(info.f(x,y,z));
+  // в учебном виде для набора берём только большие доли (маленькие задние доли дали бы «висящие» кусочки)
+  const oneSet = tb ? (x,y,z) => (info.f(x,y,z) > 0 ? one(x,y,z) : 0) : one;
+  // мягкое объединение (p-норма) — плавные «галтели» между долями, без острых складок
+  const P = 6, cl = a => Math.min(a, 1e6);
+  let fn = R ? (x,y,z) => { let m=0; for (const Ri of R){ v.set(x,y,z).applyMatrix4(Ri); m += Math.pow(cl(oneSet(v.x,v.y,v.z)), P); } return Math.pow(m, 1/P); } : one;
+  if (tb){ const f0 = fn, core = CAD_CORE*rm*info.iso; fn = (x,y,z) => Math.pow(Math.pow(cl(f0(x,y,z)), P) + Math.pow(cl(core/Math.max(1e-9, Math.sqrt(x*x+y*y+z*z))), P), 1/P); }
+  if (!tb && !S) return cadCache[key] = orbitalGeometry(type, res);   // физический вид / s: доли уже разделены узловыми поверхностями
+  const F = sampleField(fn, [0,0,0], rm*1.06, res);
+  return cadCache[key] = makeGeometry([marchTets(F, info.iso, 1, fn)], info.norm);
+}
+
+
+/* ===== 2. Сцена, камеры, рендерер ===== */
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true, preserveDrawingBuffer:true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const hemi = new THREE.HemisphereLight(0xffffff, 0x8890a0, 0.6); scene.add(hemi);
+const keyL = new THREE.DirectionalLight(0xffffff, 1.4); keyL.position.set(4, -3, 8); scene.add(keyL);
+const fillL = new THREE.DirectionalLight(0xffffff, 0.5); fillL.position.set(-6, 4, 2); scene.add(fillL);
+THREE.Object3D.DEFAULT_UP.set(0,0,1);           // ось Z вверх, как в учебниках
+const perspCam = new THREE.PerspectiveCamera(35, 1, 0.01, 500);
+const orthoCam = new THREE.OrthographicCamera(-1,1,1,-1,-200,500);
+perspCam.up.set(0,0,1); orthoCam.up.set(0,0,1);
+let camera = perspCam;
+perspCam.position.set(6, 6, 4.5);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.12;
+const tcontrols = new TransformControls(camera, renderer.domElement);
+tcontrols.addEventListener('dragging-changed', e => { controls.enabled = !e.value; });
+tcontrols.addEventListener('objectChange', () => { if (selected) syncTransformFields(); });
+tcontrols.addEventListener('mouseUp', () => { if (settings.overlap.show) scheduleOverlap(); });
+scene.add(tcontrols);
+const world = new THREE.Group(); scene.add(world);
+const settings = { style:'tb', bg:'white', bgColor:'#ffffff', light:1, env:0.9, quality:72, overlap:{ show:false, color:'#ffd400' }, sigmaHoles:{ show:true, surface:true } };
+const HOLE_KIND = {
+  halogen:   { id:'halogen',   label:'галогенная',   color:'#7c3aed', IUPAC:'XB' },
+  chalcogen: { id:'chalcogen', label:'халькогенная', color:'#c2410c', IUPAC:'ChB' },
+  pnictogen: { id:'pnictogen', label:'пниктогеновая', color:'#0f766e', IUPAC:'PnB' },
+  tetrel:    { id:'tetrel',    label:'тетрельная',   color:'#1d4ed8', IUPAC:'TrB' },
+};
+const ATOM_COLOR = { H:'#7d828c', C:'#3a3f4b', N:'#3344cc', O:'#e11d48', F:'#2f8f3a', Cl:'#2f8f3a', Br:'#b45309', I:'#7c3aed', S:'#eab308', Se:'#d97706', Te:'#c4843a', P:'#f97316', As:'#ea580c', Si:'#64748b', Ge:'#78716c' };
+let holeMap = null;           // { app, version, holes:[...], structure? }
+let holeMeshes = [];          // THREE objects for current map / demos
+let orthoBaseH = 3;
+function setAspect(a){
+  perspCam.aspect = a; perspCam.updateProjectionMatrix();
+  orthoCam.left=-orthoBaseH*a; orthoCam.right=orthoBaseH*a; orthoCam.top=orthoBaseH; orthoCam.bottom=-orthoBaseH; orthoCam.updateProjectionMatrix();
+}
+function resize(){
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h); setAspect(w/h);
+  const m = +$('expMult').value; $('expMultInfo').textContent = '→ ' + Math.round(w*m) + '×' + Math.round(h*m) + ' px';
+}
+window.addEventListener('resize', resize);
+function applyBackground(){
+  const m = settings.bg, colors = { white:'#ffffff', light:'#eef1f5', dark:'#1b1f2a', black:'#000000' };
+  view.classList.toggle('checker', m === 'transparent');
+  if (m === 'transparent'){ scene.background = null; renderer.setClearColor(0x000000, 0); }
+  else { const c = m === 'custom' ? settings.bgColor : colors[m]; scene.background = new THREE.Color(c); renderer.setClearColor(c, 1); }
+}
+function applyLights(){ hemi.intensity = 0.6*settings.light; keyL.intensity = 1.4*settings.light; fillL.intensity = 0.5*settings.light;
+  scene.traverse(o => { if (o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if ('envMapIntensity' in m) m.envMapIntensity = settings.env; }); } }); }
+function switchCamera(toOrtho){
+  const target = controls.target.clone(), from = camera, to = toOrtho ? orthoCam : perspCam;
+  if (from === to) return;
+  const dir = from.position.clone().sub(target).normalize();
+  if (toOrtho){ orthoBaseH = from.position.distanceTo(target)*Math.tan(perspCam.fov*DEG/2); orthoCam.zoom = 1; orthoCam.position.copy(target).addScaledVector(dir, 50); }
+  else { const d = (orthoBaseH/orthoCam.zoom)/Math.tan(perspCam.fov*DEG/2); perspCam.position.copy(target).addScaledVector(dir, d); }
+  camera = to; controls.object = to; tcontrols.camera = to; to.lookAt(target);
+  setAspect(view.clientWidth/view.clientHeight); controls.update();
+  $('btnProj').textContent = toOrtho ? 'Ортографическая' : 'Перспектива';
+}
+const VIEWS = { front:[0,-1,0], top:[0,-0.0001,1], side:[1,0,0], iso:[1,1,1], iso2:[1,0.62,0.5], persp34:[0.42,-1,0.5] };
+function setView(name, dist){
+  const t = controls.target, d = dist || Math.max(camera.position.distanceTo(t), 1);
+  const v = new THREE.Vector3(...VIEWS[name]).normalize();
+  camera.position.copy(t).addScaledVector(v, camera === orthoCam ? 50 : d);
+  camera.lookAt(t); controls.update();
+}
+function fitView(){
+  const box = new THREE.Box3();
+  items.forEach(it => { if (it.obj.visible) box.expandByObject(it.obj); });
+  if (box.isEmpty()) return;
+  const sph = box.getBoundingSphere(new THREE.Sphere()), a = view.clientWidth/view.clientHeight;
+  const sz = box.getSize(new THREE.Vector3()); sph.radius = 0.5*(sph.radius + Math.max(sz.x, sz.y, sz.z)/2);   // плотнее, чем описанная сфера
+  controls.target.copy(sph.center);
+  const fov = perspCam.fov*DEG, fovMin = Math.min(fov, 2*Math.atan(Math.tan(fov/2)*a));
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  if (camera === orthoCam){ orthoBaseH = sph.radius*0.92/Math.min(1, a); orthoCam.zoom=1; setAspect(a); orthoCam.position.copy(sph.center).addScaledVector(dir, 50); }
+  else perspCam.position.copy(sph.center).addScaledVector(dir, sph.radius*0.92/Math.sin(fovMin/2));
+  controls.update();
+}
+
+/* ===== 3. Объекты: орбитали, ядра, оси ===== */
+let items = [], selected = null, nextId = 1;
+function makeTextSprite(text, color, size, opts={}){
+  const font = opts.font || 'bold 120px "Times New Roman", serif';
+  const c = document.createElement('canvas'), ctx = c.getContext('2d');
+  ctx.font = font; const w = Math.max(8, Math.ceil(ctx.measureText(text).width)) + 40;
+  c.width = w; c.height = 160; ctx.font = font; ctx.fillStyle = color; ctx.textAlign='center'; ctx.textBaseline='middle';
+  if (opts.outline){ ctx.lineWidth = 12; ctx.lineJoin = 'round'; ctx.strokeStyle = opts.outline; ctx.strokeText(text, w/2, 84); }
+  ctx.fillText(text, w/2, 84);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, depthTest:false, depthWrite:false, transparent:true }));
+  s.scale.set(size*w/160, size, 1); s.renderOrder = 10; s.userData.isLabel = true;
+  return s;
+}
+function newMaterial(color, d){
+  return new THREE.MeshPhysicalMaterial({ color, roughness: 0.9 - 0.82*d.shininess, metalness: 0, specularIntensity: 0.6 + 0.4*d.shininess,
+    transparent: d.opacity < 0.999, opacity: d.opacity, depthWrite: d.opacity >= 0.999, wireframe: !!d.wireframe, envMapIntensity: settings.env });
+}
+function updateMaterials(it){
+  const d = it.data; if (!it.mats) return;
+  it.mats[0].color.set(d.colorPos); it.mats[1].color.set(d.singleColor ? d.colorPos : d.colorNeg);
+  it.mats.forEach(m => { m.opacity = d.opacity; m.transparent = d.opacity < 0.999; m.depthWrite = d.opacity >= 0.999;
+    m.roughness = 0.9 - 0.82*d.shininess; m.specularIntensity = 0.6 + 0.4*d.shininess; m.wireframe = !!d.wireframe; m.needsUpdate = true; });
+}
+function defaultsFor(kind, type){
+  if (kind === 'orbital'){ const [cp, cn] = FAM_COLORS[famOf(type || 'pz')];
+    return { type: type || 'pz', colorPos:cp, colorNeg:cn, singleColor:false, opacity:1, shininess:0.5, wireframe:false, name:'' }; }
+  if (kind === 'atom') return { label:'C', color:'#3a3f4b', radius:0.08, showLabel:true, labelColor:'#111111', labelSize:0.32, name:'' };
+  return { lenX:2.2, lenY:2.2, lenZ:2.2, negative:true, negFrac:1, thickness:0.012, arrows:true, arrowSize:0.13,
+    colorX:'#d62828', colorY:'#2a9d3f', colorZ:'#1d4ed8', labelX:'x', labelY:'y', labelZ:'z', showLabels:true, labelSize:0.3,
+    dashed:false, dash:0.08, ticks:false, tickStep:0.5, hidden:false, name:'' };
+}
+function buildObject(it){
+  const d = it.data, g = it.obj || new THREE.Group();
+  while (g.children.length){ const c = g.children.pop(); c.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); }); }
+  g.userData.itemId = it.id; it.mats = null;
+  if (it.kind === 'orbital'){
+    it.mats = [newMaterial(d.colorPos, d), newMaterial(d.singleColor ? d.colorPos : d.colorNeg, d)];
+    const res = settings.quality;
+    if (SETS[d.type]){
+      const S = SETS[d.type], geo = orbitalGeometry(S.h, res);
+      for (const dir of S.dirs){ const m = new THREE.Mesh(geo, it.mats); m.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0), new THREE.Vector3(...dir).normalize()); m.userData.orbType = S.h; g.add(m); }
+    } else { const m = new THREE.Mesh(orbitalGeometry(d.type, res), it.mats); m.userData.orbType = d.type; g.add(m); }
+  } else if (it.kind === 'atom'){
+    const m = new THREE.Mesh(new THREE.SphereGeometry(d.radius, 32, 24), new THREE.MeshPhysicalMaterial({ color:d.color, roughness:0.3, clearcoat:0.6, envMapIntensity:settings.env }));
+    m.userData.nucleus = true; g.add(m);
+    if (d.showLabel && d.label){ const s = makeTextSprite(d.label, d.labelColor, d.labelSize, { font:'bold 120px Arial, sans-serif', outline:'rgba(255,255,255,0.9)' });
+      s.position.set(d.radius+d.labelSize*0.4, 0, d.radius+d.labelSize*0.4); g.add(s); }
+  } else { buildAxes(g, d); g.visible = !d.hidden; }
+  return g;
+}
+function buildAxes(g, d){
+  const axes = [['X',[1,0,0],d.lenX,d.colorX,d.labelX],['Y',[0,1,0],d.lenY,d.colorY,d.labelY],['Z',[0,0,1],d.lenZ,d.colorZ,d.labelZ]];
+  const Y = new THREE.Vector3(0,1,0);
+  for (const [nm, u, len, col, lab] of axes){
+    if (!(len > 0)) continue;
+    const mat = new THREE.MeshStandardMaterial({ color:col, roughness:0.5, envMapIntensity:settings.env });
+    const U = new THREE.Vector3(...u), q = new THREE.Quaternion().setFromUnitVectors(Y, U);
+    const r = d.thickness, aL = d.arrows ? d.arrowSize : 0;
+    const start = d.negative ? -len*d.negFrac : 0, end = len - aL*0.9;
+    const seg = (a, b) => { if (b <= a) return; const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, b-a, 16, 1), mat); c.quaternion.copy(q); c.position.copy(U).multiplyScalar((a+b)/2); g.add(c); };
+    if (d.dashed){ const step = Math.max(d.dash, 0.005); for (let a = start; a < end; a += 2*step) seg(a, Math.min(a+step, end)); }
+    else seg(start, end);
+    if (d.arrows){ const cone = new THREE.Mesh(new THREE.ConeGeometry(d.arrowSize*0.38, d.arrowSize, 24), mat); cone.quaternion.copy(q); cone.position.copy(U).multiplyScalar(len - d.arrowSize/2); g.add(cone); }
+    if (d.ticks && d.tickStep > 0){
+      const tl = Math.max(r*7, 0.04), perp = nm === 'Z' ? new THREE.Vector3(1,0,0) : new THREE.Vector3(0,0,1);
+      for (let t = Math.ceil(start/d.tickStep)*d.tickStep; t <= end - 1e-6; t += d.tickStep){ if (Math.abs(t) < 1e-6) continue;
+        const tk = new THREE.Mesh(new THREE.CylinderGeometry(r*0.8, r*0.8, tl, 8), mat);
+        tk.quaternion.setFromUnitVectors(Y, perp); tk.position.copy(U).multiplyScalar(t); g.add(tk); }
+    }
+    if (d.showLabels && lab){ const s = makeTextSprite(lab, col, d.labelSize, { font:'italic bold 120px "Times New Roman", serif' }); s.position.copy(U).multiplyScalar(len + d.labelSize*0.55); g.add(s); }
+  }
+}
+function addItem(kind, data, tr){
+  const it = { id: nextId++, kind, data: Object.assign(defaultsFor(kind, data && data.type), data || {}), obj: null };
+  it.obj = buildObject(it);
+  if (tr){ if (tr.position) it.obj.position.fromArray(tr.position);
+    if (tr.rotation) it.obj.rotation.set(tr.rotation[0]*DEG, tr.rotation[1]*DEG, tr.rotation[2]*DEG);
+    if (tr.scale !== undefined){ const s = tr.scale; typeof s === 'number' ? it.obj.scale.setScalar(s) : it.obj.scale.fromArray(s); } }
+  world.add(it.obj); items.push(it);
+  return it;
+}
+function itemTitle(it){
+  const d = it.data; if (d.name) return d.name;
+  if (it.kind === 'orbital') return 'Орбиталь ' + TYPE_LABEL[d.type];
+  if (it.kind === 'atom') return 'Ядро ' + (d.label || '');
+  return 'Оси координат';
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function refreshList(){
+  const el = $('objlist'); el.innerHTML = '';
+  items.forEach(it => { const div = document.createElement('div'); div.className = it === selected ? 'sel' : '';
+    div.innerHTML = `<span>${escapeHtml(itemTitle(it))}</span><small>#${it.id}</small>`; div.onclick = () => select(it); el.appendChild(div); });
+}
+function select(it){
+  selected = it || null;
+  if (selected && $('showGizmo').checked) tcontrols.attach(selected.obj); else tcontrols.detach();
+  refreshList(); buildProps();
+}
+function removeItem(it){ world.remove(it.obj); items = items.filter(x => x !== it); if (selected === it) select(null); refreshList(); if (settings.overlap.show) scheduleOverlap(); }
+function clearAll(){ items.slice().forEach(it => world.remove(it.obj)); items = []; select(null); clearOverlap(); clearHoleMeshes(); }
+
+/* ----- Панель свойств ----- */
+function buildProps(){
+  const P = $('props'); P.innerHTML = ''; P._tf = null;
+  if (!selected){ P.innerHTML = '<div class="hint">Ничего не выбрано. Щёлкните объект в сцене или в списке.</div>'; return; }
+  const it = selected, d = it.data, o = it.obj;
+  const row = (label, ...els) => { const r = document.createElement('div'); r.className = 'row';
+    if (label){ const l = document.createElement('label'); l.textContent = label; r.appendChild(l); } els.forEach(e => r.appendChild(typeof e === 'string' ? document.createTextNode(e) : e)); P.appendChild(r); return r; };
+  const num = (val, step, on, w) => { const i = document.createElement('input'); i.type='number'; i.step=step; i.value=+(+val).toFixed(4); if (w) i.style.width=w;
+    i.oninput = () => { const v = parseFloat(i.value); if (!isNaN(v)) on(v); }; return i; };
+  const txt = (val, on, w) => { const i = document.createElement('input'); i.type='text'; i.value=val; if (w) i.style.width=w; i.oninput = () => on(i.value); return i; };
+  const col = (val, on) => { const i = document.createElement('input'); i.type='color'; i.value=val; i.oninput = () => on(i.value); return i; };
+  const chk = (val, text, on) => { const l = document.createElement('label'); l.className='w'; const i = document.createElement('input'); i.type='checkbox'; i.checked=!!val; i.onchange = () => on(i.checked); l.append(i, ' '+text); return l; };
+  const rng = (val, min, max, step, on) => { const i = document.createElement('input'); i.type='range'; i.min=min; i.max=max; i.step=step; i.value=val;
+    const s = document.createElement('span'); s.style.width='34px'; s.textContent = (+val).toFixed(2); i.oninput = () => { s.textContent = (+i.value).toFixed(2); on(+i.value); }; return [i, s]; };
+  const sep = () => { const s = document.createElement('div'); s.className='sep'; P.appendChild(s); };
+  const rebuild = () => { buildObject(it); applyLights(); refreshList(); };
+  row('Название', txt(d.name, v => { d.name = v; refreshList(); }));
+  const tf = {
+    p: [0,1,2].map(i => num(o.position.getComponent(i), 0.05, v => o.position.setComponent(i, v), '58px')),
+    r: ['x','y','z'].map(a => num(o.rotation[a]/DEG, 1, v => { o.rotation[a] = v*DEG; }, '58px')),
+    s: [0,1,2].map(i => num(o.scale.getComponent(i), 0.05, v => o.scale.setComponent(i, v), '58px')) };
+  row('Позиция x,y,z', ...tf.p); row('Поворот, °', ...tf.r); row('Масштаб x,y,z', ...tf.s);
+  tf.u = num(o.scale.x, 0.05, v => { o.scale.setScalar(v); tf.s.forEach(e => e.value = v); });
+  const rb = document.createElement('button'); rb.textContent = 'Сброс поворота/масштаба'; rb.onclick = () => { o.rotation.set(0,0,0); o.scale.setScalar(1); syncTransformFields(); };
+  row('Общий масштаб', tf.u, rb);
+  P._tf = tf; sep();
+  if (it.kind === 'orbital'){
+    const sel = document.createElement('select'); fillTypeSelect(sel); sel.value = d.type; sel.onchange = () => { d.type = sel.value; rebuild(); };
+    row('Тип', sel);
+    row('Цвет «+»', col(d.colorPos, v => { d.colorPos = v; updateMaterials(it); }), 'цвет «−»', col(d.colorNeg, v => { d.colorNeg = v; updateMaterials(it); }));
+    row('', chk(d.singleColor, 'Один цвет (без фаз)', v => { d.singleColor = v; updateMaterials(it); }));
+    row('Прозрачность', ...rng(+(1 - d.opacity).toFixed(2), 0, 0.95, 0.01, v => { d.opacity = +(1 - v).toFixed(3); updateMaterials(it); }));
+    row('Блеск', ...rng(d.shininess, 0, 1, 0.01, v => { d.shininess = v; updateMaterials(it); }));
+    row('', chk(d.wireframe, 'Каркас (wireframe)', v => { d.wireframe = v; updateMaterials(it); }));
+    const h = document.createElement('div'); h.className='hint'; h.textContent = '0 — непрозрачная; 0,3–0,6 — видно перекрывание и ядра внутри. Сохраняется в JSON сцены.'; P.appendChild(h);
+  } else if (it.kind === 'atom'){
+    row('Подпись', txt(d.label, v => { d.label = v; rebuild(); }));
+    row('', chk(d.showLabel, 'Показывать подпись', v => { d.showLabel = v; rebuild(); }));
+    row('Цвет ядра', col(d.color, v => { d.color = v; rebuild(); }), 'цвет текста', col(d.labelColor, v => { d.labelColor = v; rebuild(); }));
+    row('Радиус', num(d.radius, 0.01, v => { d.radius = Math.max(0.005, v); rebuild(); }), 'подпись', num(d.labelSize, 0.02, v => { d.labelSize = Math.max(0.02, v); rebuild(); }));
+  } else {
+    row('', chk(!d.hidden, 'Показывать оси', v => { d.hidden = !v; o.visible = v; }));
+    row('Длина x,y,z', num(d.lenX,0.1,v=>{d.lenX=v;rebuild();},'52px'), num(d.lenY,0.1,v=>{d.lenY=v;rebuild();},'52px'), num(d.lenZ,0.1,v=>{d.lenZ=v;rebuild();},'52px'));
+    row('', chk(d.negative, 'Отрицательные полуоси', v => { d.negative = v; rebuild(); }), 'доля', num(d.negFrac,0.1,v=>{d.negFrac=Math.max(0,v);rebuild();},'48px'));
+    row('Толщина', num(d.thickness, 0.002, v => { d.thickness = Math.max(0.001, v); rebuild(); }));
+    row('', chk(d.arrows, 'Стрелки', v => { d.arrows = v; rebuild(); }), 'размер', num(d.arrowSize, 0.01, v => { d.arrowSize = Math.max(0.01, v); rebuild(); }));
+    row('Цвета x,y,z', col(d.colorX, v=>{d.colorX=v;rebuild();}), col(d.colorY, v=>{d.colorY=v;rebuild();}), col(d.colorZ, v=>{d.colorZ=v;rebuild();}));
+    row('Подписи', txt(d.labelX, v=>{d.labelX=v;rebuild();},'44px'), txt(d.labelY, v=>{d.labelY=v;rebuild();},'44px'), txt(d.labelZ, v=>{d.labelZ=v;rebuild();},'44px'));
+    row('', chk(d.showLabels, 'Показывать подписи', v => { d.showLabels = v; rebuild(); }), 'размер', num(d.labelSize, 0.02, v => { d.labelSize = Math.max(0.02, v); rebuild(); }));
+    row('', chk(d.dashed, 'Пунктир', v => { d.dashed = v; rebuild(); }), 'штрих', num(d.dash, 0.01, v => { d.dash = Math.max(0.005, v); rebuild(); }));
+    row('', chk(d.ticks, 'Деления', v => { d.ticks = v; rebuild(); }), 'шаг', num(d.tickStep, 0.1, v => { d.tickStep = Math.max(0.05, v); rebuild(); }));
+  }
+}
+function syncTransformFields(){
+  const tf = $('props')._tf; if (!tf || !selected) return; const o = selected.obj;
+  tf.p.forEach((e,i) => e.value = +o.position.getComponent(i).toFixed(3));
+  ['x','y','z'].forEach((a,i) => tf.r[i].value = +(o.rotation[a]/DEG).toFixed(2));
+  tf.s.forEach((e,i) => e.value = +o.scale.getComponent(i).toFixed(3));
+  tf.u.value = +o.scale.x.toFixed(3);
+}
+function fillTypeSelect(sel){
+  const groups = [['s-орбиталь',['s']],['p-орбитали',['px','py','pz']],['d-орбитали',['dxy','dxz','dyz','dx2y2','dz2']],
+    ['Одна гибридная (вдоль +X)',['h_sp','h_sp2','h_sp3','h_sp3d','h_sp3d2']],['Набор гибридных на одном атоме',['sp','sp2','sp3','sp3d','sp3d2']]];
+  for (const [gl, ts] of groups){ const og = document.createElement('optgroup'); og.label = gl;
+    ts.forEach(t => { const op = document.createElement('option'); op.value = t; op.textContent = TYPE_LABEL[t]; og.appendChild(op); }); sel.appendChild(og); }
+}
+
+/* ===== 4. Область перекрывания ===== */
+let overlapMesh = null, ovTimer = null;
+function clearOverlap(){ if (overlapMesh){ scene.remove(overlapMesh); overlapMesh.geometry.dispose(); overlapMesh = null; } }
+function scheduleOverlap(){ clearTimeout(ovTimer); ovTimer = setTimeout(computeOverlap, 60); }
+function computeOverlap(){
+  clearOverlap(); if (!settings.overlap.show) return;
+  world.updateMatrixWorld(true);
+  const orbs = items.filter(it => it.kind === 'orbital' && it.obj.visible).map(it => ({
+    parts: it.obj.children.map(m => ({ inv: m.matrixWorld.clone().invert(), info: orbitalInfo(m.userData.orbType) })),
+    box: new THREE.Box3().setFromObject(it.obj), center: it.obj.getWorldPosition(new THREE.Vector3()) }));
+  const pairs = [];
+  for (let a=0;a<orbs.length;a++) for (let b=a+1;b<orbs.length;b++){
+    if (orbs[a].center.distanceTo(orbs[b].center) < 0.2) continue;   // орбитали одного атома не считаем
+    if (orbs[a].box.intersectsBox(orbs[b].box)) pairs.push([a,b]); }
+  if (!pairs.length){ status('Перекрывающихся орбиталей разных атомов нет'); return; }
+  const box = new THREE.Box3(); pairs.forEach(([a,b]) => box.union(orbs[a].box.clone().intersect(orbs[b].box)));
+  const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+  const L = Math.max(sz.x, sz.y, sz.z)/2*1.05 + 0.02, v = new THREE.Vector3();
+  const val = (o, x, y, z) => { let m = 0; for (const p of o.parts){ v.set(x,y,z).applyMatrix4(p.inv); const r = p.info.rmax;
+      const q = Math.abs(p.info.f(v.x*r, v.y*r, v.z*r))/p.info.iso; if (q > m) m = q; } return m; };
+  const used = [...new Set(pairs.flat())], vals = new Float64Array(orbs.length);
+  const fn = (x,y,z) => { for (const i of used) vals[i] = val(orbs[i], x,y,z); let best = 0;
+    for (const [a,b] of pairs){ const m = Math.min(vals[a], vals[b]); if (m > best) best = m; } return best; };
+  const part = marchTets(sampleField(fn, [c.x,c.y,c.z], L, 84), 1.05, 1, null);   // чуть внутри поверхностей, чтобы не было мерцания
+  if (!part.index.length){ status('Область перекрывания пуста'); return; }
+  overlapMesh = new THREE.Mesh(makeGeometry([part], 1), new THREE.MeshPhysicalMaterial({ color: settings.overlap.color, emissive: settings.overlap.color, emissiveIntensity: 0.3, roughness: 0.35, envMapIntensity: settings.env }));
+  overlapMesh.renderOrder = 2; scene.add(overlapMesh); status('Область перекрывания построена');
+}
+
+/* ===== 5. Готовые сцены ===== */
+const H_COL = '#f5b941';
+function atom(label, pos, extra){
+  const col = ATOM_COLOR[label] || '#3a3f4b';
+  const rad = label === 'H' ? 0.06 : (label === 'O' || label === 'Br' || label === 'I' || label === 'S' || label === 'Se') ? 0.1 : 0.08;
+  return addItem('atom', Object.assign({ label, color: col, radius: rad }, extra||{}), { position: pos });
+}
+function orb(type, pos, rot, scale, extra){ return addItem('orbital', Object.assign({ type }, extra||{}), { position: pos, rotation: rot || [0,0,0], scale: scale ?? 1 }); }
+function clearHoleMeshes(){
+  holeMeshes.forEach(m => { scene.remove(m); m.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material){ const ms = Array.isArray(o.material)?o.material:[o.material]; ms.forEach(x => x.dispose()); } }); });
+  holeMeshes = [];
+}
+function setHoleStatus(t){ const el = $('shStatus'); if (el) el.textContent = t; }
+function makeSigmaSurface(center, axis, radius, kindMeta, VsMax){
+  const geo = new THREE.SphereGeometry(radius, 48, 36);
+  const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3);
+  const ax = new THREE.Vector3(...axis).normalize();
+  const hot = new THREE.Color(kindMeta.color), cool = new THREE.Color('#94a3b8'), tmp = new THREE.Color();
+  const nrm = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++){
+    nrm.fromBufferAttribute(pos, i).normalize();
+    // σ-дырка: положительный Vs вдоль продолжения связи R→X (cosθ → 1)
+    const c = Math.max(0, nrm.dot(ax));
+    const w = Math.pow(c, 4) * (VsMax == null ? 1 : Math.min(1.5, Math.abs(VsMax) / 0.03));
+    tmp.copy(cool).lerp(hot, Math.min(1, w));
+    cols[i*3] = tmp.r; cols[i*3+1] = tmp.g; cols[i*3+2] = tmp.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  const mat = new THREE.MeshPhysicalMaterial({ vertexColors:true, roughness:0.55, metalness:0, transparent:true, opacity: settings.sigmaHoles.surface ? 0.72 : 0.15, depthWrite:false });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.fromArray(center);
+  mesh.userData.sigmaSurface = true;
+  return mesh;
+}
+function makeHoleMarker(pos, kindMeta, label){
+  const g = new THREE.Group();
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 16), new THREE.MeshPhysicalMaterial({ color: kindMeta.color, emissive: kindMeta.color, emissiveIntensity: 0.35, transparent:true, opacity:0.9 }));
+  g.add(ball);
+  if (label){ const s = makeTextSprite(label, kindMeta.color, 0.28, { font:'bold 100px Arial, sans-serif', outline:'rgba(255,255,255,0.95)' }); s.position.set(0.18, 0.18, 0.18); g.add(s); }
+  g.position.fromArray(pos);
+  g.userData.sigmaHole = true;
+  return g;
+}
+function makeBondAxis(from, to, color){
+  const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to);
+  const dir = b.clone().sub(a), len = dir.length(); if (len < 1e-6) return null;
+  const mid = a.clone().add(b).multiplyScalar(0.5);
+  const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, len, 12), new THREE.MeshStandardMaterial({ color: color || '#64748b', roughness:0.6 }));
+  cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir.clone().normalize());
+  cyl.position.copy(mid);
+  return cyl;
+}
+function renderHoleMap(map){
+  clearHoleMeshes();
+  holeMap = map || null;
+  if (!map || !settings.sigmaHoles.show){ setHoleStatus(map ? 'σ-дырки скрыты (включите чекбокс)' : 'Карт не загружено'); return; }
+  const holes = Array.isArray(map.holes) ? map.holes : [];
+  let n = 0;
+  for (const h of holes){
+    const kind = HOLE_KIND[h.kind] || HOLE_KIND.halogen;
+    const center = h.atom && h.atom.xyz ? h.atom.xyz : h.center;
+    const axis = h.axis || [0,0,1];
+    const R = h.surfaceRadius != null ? h.surfaceRadius : 0.85;
+    if (center && settings.sigmaHoles.surface){
+      const surf = makeSigmaSurface(center, axis, R, kind, h.VsMax);
+      scene.add(surf); holeMeshes.push(surf);
+    }
+    const site = h.position || (center ? [center[0]+axis[0]*R, center[1]+axis[1]*R, center[2]+axis[2]*R] : null);
+    if (site){ const m = makeHoleMarker(site, kind, h.label || kind.label); scene.add(m); holeMeshes.push(m); n++; }
+    if (h.donorBond && h.donorBond.xyz && center){
+      const stick = makeBondAxis(h.donorBond.xyz, center, kind.color);
+      if (stick){ scene.add(stick); holeMeshes.push(stick); }
+    }
+  }
+  setHoleStatus(`Карта: ${n} σ-дыр(ок). Виды: ` + [...new Set(holes.map(h => (HOLE_KIND[h.kind]||{}).label || h.kind))].join(', '));
+}
+function validateHoleMap(raw){
+  if (!raw || typeof raw !== 'object') throw new Error('Ожидался JSON-объект');
+  if (raw.app && raw.app !== 'pdb-viewer-sigma-holes' && raw.app !== 'orbital-editor') throw new Error('Неизвестный app: ' + raw.app);
+  if (!Array.isArray(raw.holes)) throw new Error('Нужен массив holes[]');
+  for (const h of raw.holes){
+    if (!HOLE_KIND[h.kind]) throw new Error('kind должен быть halogen|chalcogen|pnictogen|tetrel, получено: ' + h.kind);
+    if (!h.axis || h.axis.length !== 3) throw new Error('У каждой дырки нужен axis [x,y,z]');
+  }
+  return raw;
+}
+function demoHoleMap(kind, spec){
+  // учебная карта без рентгенструктуры — тот же JSON, что потом придёт из CIF/ESP
+  return {
+    app: 'pdb-viewer-sigma-holes', version: 1,
+    structure: { source: 'demo', note: 'Заглушка до загрузки рентгенструктуры' },
+    holes: [{
+      id: spec.id, kind, label: spec.label,
+      atom: { elem: spec.elem, xyz: spec.xyz, serial: 1 },
+      donorBond: { elem: spec.donor, xyz: spec.donorXyz, serial: 2 },
+      axis: spec.axis, position: spec.holePos,
+      surfaceRadius: spec.R, VsMax: spec.VsMax
+    }]
+  };
+}
+const PRESETS = {
+  'H₂: σ s–s': () => { const sc=0.75; orb('s',[-0.42,0,0],0,sc,{opacity:0.7}); orb('s',[0.42,0,0],0,sc,{opacity:0.7}); atom('H',[-0.42,0,0]); atom('H',[0.42,0,0]); return { view:'persp34', ov:true }; },
+  'HCl: σ s–p': () => { orb('px',[0,0,0],0,1.3,{opacity:0.7}); orb('s',[1.6,0,0],0,0.7,{opacity:0.7}); atom('Cl',[0,0,0],{radius:0.1}); atom('H',[1.6,0,0]); return { view:'persp34', ov:true }; },
+  'σ p–p (по оси)': () => { orb('px',[-0.95,0,0],0,1.1,{opacity:0.7}); orb('px',[0.95,0,0],[0,0,180],1.1,{opacity:0.7}); atom('A',[-0.95,0,0]); atom('B',[0.95,0,0]); return { view:'persp34', ov:true }; },
+  'π p–p (боковое)': () => { orb('pz',[-0.36,0,0],0,1.25,{opacity:0.6}); orb('pz',[0.36,0,0],0,1.25,{opacity:0.6}); atom('A',[-0.36,0,0]); atom('B',[0.36,0,0]); return { view:'persp34', ov:true }; },
+  'H₂O: sp³': () => {
+    // Кислород: набор sp³ (109,5°). Две гибриди → O–H, две — неподелённые пары.
+    const rOH = 1.22, sc = 1.12;
+    orb('sp3', [0,0,0], 0, sc, { opacity: 0.8, name: 'O sp³' });
+    atom('O', [0,0,0], { radius: 0.11, name: 'O' });
+    [0, 1].forEach(i => {
+      const dd = SETS.sp3.dirs[i];
+      const p = dd.map(x => x * rOH);
+      orb('s', p, 0, 0.42, { opacity: 0.88, colorPos: H_COL, name: 'H 1s' });
+      atom('H', p);
+    });
+    return { view: 'persp34', ov: true };
+  },
+  'CH₄: sp³–s': () => { orb('sp3',[0,0,0],0,1.15,{opacity:0.85});
+    SETS.sp3.dirs.forEach(dd => { const p = dd.map(x => x*1.4); orb('s',p,0,0.45,{opacity:0.85, colorPos:H_COL}); atom('H',p); }); atom('C',[0,0,0]); return { view:'persp34', ov:false }; },
+  'C₂H₄: σ (sp²) + π': () => { const dC=0.68;
+    orb('sp2',[-dC,0,0],[0,0,0],1.0,{opacity:0.92}); orb('sp2',[dC,0,0],[0,0,180],1.0,{opacity:0.92});
+    for (const x of [-dC,dC]) orb('pz',[x,0,0],0,1.3,{opacity:0.6, colorPos:'#e8564a', colorNeg:'#3d7fe0'});
+    for (const [cx,sgn] of [[-dC,-1],[dC,1]]) for (const a of [60,-60]){ const p=[cx+sgn*Math.cos(a*DEG)*1.35, Math.sin(a*DEG)*1.35, 0]; orb('s',p,0,0.45,{opacity:0.92,colorPos:H_COL}); atom('H',p); }
+    atom('C',[-dC,0,0]); atom('C',[dC,0,0]); return { view:'persp34', ov:false }; },
+  'C₂H₂: σ (sp) + 2π': () => { const dC=0.62;
+    orb('sp',[-dC,0,0],0,1.0,{opacity:0.92}); orb('sp',[dC,0,0],0,1.0,{opacity:0.92});
+    for (const x of [-dC,dC]){ orb('pz',[x,0,0],0,1.2,{opacity:0.5,colorPos:'#e8564a',colorNeg:'#3d7fe0'}); orb('py',[x,0,0],0,1.2,{opacity:0.5,colorPos:'#c0392b',colorNeg:'#7b5cd6'}); }
+    for (const s of [-1,1]){ const p=[s*(dC+1.35),0,0]; orb('s',p,0,0.45,{opacity:0.92,colorPos:H_COL}); atom('H',p); }
+    atom('C',[-dC,0,0]); atom('C',[dC,0,0]); return { view:'persp34', ov:false }; },
+  'p-орбитали + оси': () => { orb('px',[0,0,0],0,1.6,{opacity:0.9}); orb('py',[0,0,0],0,1.6,{opacity:0.9}); orb('pz',[0,0,0],0,1.6,{opacity:0.9}); addItem('axes', {}, {}); return { view:'iso2', ov:false }; },
+  'd-орбитали': () => { ['dxy','dxz','dyz','dx2y2','dz2'].forEach((ty,i) => { orb(ty,[(i-2)*2.4,0,0],0,1);
+      addItem('axes',{lenX:1.25,lenY:1.25,lenZ:1.25,labelSize:0.2,arrowSize:0.09,thickness:0.008},{position:[(i-2)*2.4,0,0]}); }); return { view:'persp34', ov:false }; },
+  'Набор sp³ + оси': () => { orb('sp3',[0,0,0],0,1.4,{opacity:0.9}); atom('C',[0,0,0]); addItem('axes', {lenX:1.9,lenY:1.9,lenZ:1.9}, {}); return { view:'persp34', ov:false }; },
+};
+const HOLE_PRESETS = {
+  'Галоген: C–Br': () => {
+    const C=[-1.1,0,0], Br=[0.9,0,0], axis=[1,0,0], R=0.95;
+    atom('C', C); atom('Br', Br, { radius:0.14 });
+    return demoHoleMap('halogen', { id:'xb-cbr', label:'σ-дырка Br', elem:'Br', xyz:Br, donor:'C', donorXyz:C, axis, holePos:[Br[0]+R,0,0], R, VsMax:0.035 });
+  },
+  'Халькоген: C–S–C': () => {
+    const S=[0,0,0], C1=[1.05,0.7,0], C2=[1.05,-0.7,0];
+    atom('S', S, { radius:0.13 }); atom('C', C1); atom('C', C2);
+    // дырка вдоль продолжения одной связи C→S
+    const ax = [-1, -0.55, 0]; const L = Math.hypot(...ax); const axis = ax.map(v => v/L); const R=0.9;
+    return demoHoleMap('chalcogen', { id:'chb-s', label:'σ-дырка S', elem:'S', xyz:S, donor:'C', donorXyz:C1, axis, holePos:axis.map(v=>v*R), R, VsMax:0.028 });
+  },
+  'Пниктоген: N…': () => {
+    const N=[0,0,0], C=[0,0,-1.15]; atom('N', N, { radius:0.11 }); atom('C', C);
+    const axis=[0,0,1], R=0.82;
+    return demoHoleMap('pnictogen', { id:'pnb-n', label:'σ-дырка N', elem:'N', xyz:N, donor:'C', donorXyz:C, axis, holePos:[0,0,R], R, VsMax:0.022 });
+  },
+  'Тетрел: Si': () => {
+    const Si=[0,0,0], C=[0,0,-1.3]; atom('Si', Si, { radius:0.13 }); atom('C', C);
+    const axis=[0,0,1], R=0.95;
+    return demoHoleMap('tetrel', { id:'trb-si', label:'σ-дырка Si', elem:'Si', xyz:Si, donor:'C', donorXyz:C, axis, holePos:[0,0,R], R, VsMax:0.03 });
+  },
+};
+function loadPreset(name){
+  clearAll(); clearHoleMeshes(); holeMap = null; setHoleStatus('Карт не загружено. Демо-сцены ниже строят учебные дырки без CIF/PDB.');
+  const r = PRESETS[name]();
+  settings.overlap.show = !!r.ov; $('ovShow').checked = settings.overlap.show;
+  controls.target.set(0,0,0); setView(r.view, 8); fitView(); applyLights(); select(null);
+  if (settings.overlap.show) computeOverlap();
+  status('Сцена: ' + name);
+}
+function loadHolePreset(name){
+  clearAll(); clearHoleMeshes();
+  const map = HOLE_PRESETS[name]();
+  renderHoleMap(validateHoleMap(map));
+  controls.target.set(0,0,0); setView('persp34', 6); fitView(); applyLights(); select(null);
+  status('σ-дырки: ' + name);
+}
+
+/* ===== 6. Экспорт PNG: тайловый рендер (без ограничения размера буфера WebGL) ===== */
+async function renderPNG(W, H, transparent){
+  W = Math.round(Math.min(16000, Math.max(16, W))); H = Math.round(Math.min(16000, Math.max(16, H)));
+  const out = document.createElement('canvas'); out.width = W; out.height = H; const ctx = out.getContext('2d');
+  const oldSize = renderer.getSize(new THREE.Vector2()), oldPR = renderer.getPixelRatio(), tcVis = tcontrols.visible;
+  const oldBg = scene.background, oldClear = renderer.getClearColor(new THREE.Color()), oldAlpha = renderer.getClearAlpha();
+  tcontrols.visible = false;
+  if (transparent){ scene.background = null; renderer.setClearColor(0x000000, 0); }
+  const cam = camera, tile = Math.min(2048, renderer.capabilities.maxTextureSize);
+  setAspect(W/H); renderer.setPixelRatio(1);
+  try {
+    for (let y = 0; y < H; y += tile) for (let x = 0; x < W; x += tile){
+      const tw = Math.min(tile, W - x), th = Math.min(tile, H - y);
+      renderer.setSize(tw, th, false);
+      cam.setViewOffset(W, H, x, y, tw, th);
+      renderer.render(scene, cam);
+      ctx.drawImage(renderer.domElement, 0, 0, tw, th, x, y, tw, th);
+    }
+  } finally {
+    cam.clearViewOffset();
+    renderer.setPixelRatio(oldPR); renderer.setSize(oldSize.x, oldSize.y);
+    scene.background = oldBg; renderer.setClearColor(oldClear, oldAlpha); tcontrols.visible = tcVis;
+    setAspect(oldSize.x/oldSize.y);
+  }
+  return out;
+}
+function exportSize(){
+  if ($('expMode').value === 'exact') return [+$('expW').value, +$('expH').value];
+  const m = +$('expMult').value; return [view.clientWidth*m, view.clientHeight*m];
+}
+const canvasToBlob = c => new Promise(r => c.toBlob(r, 'image/png'));
+function download(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
+async function withBusy(msg, fn){ $('busy').textContent = msg; $('busy').style.display = 'flex'; await new Promise(r => setTimeout(r, 30));
+  try { return await fn(); } catch (e){ console.error(e); alert('Ошибка: ' + e.message); } finally { $('busy').style.display = 'none'; } }
+
+/* ===== 7. Экспорт STL / OBJ (мм) ===== */
+function splitGroups(base){
+  return base.groups.filter(gr => gr.count).map((gr, gi) => { const g = new THREE.BufferGeometry();
+    g.setAttribute('position', base.attributes.position.clone()); g.setAttribute('normal', base.attributes.normal.clone());
+    g.setIndex(new THREE.BufferAttribute(base.index.array.slice(gr.start, gr.start + gr.count), 1)); return [g, gr.materialIndex]; });
+}
+function cadGroup(which, mm, withNuclei){
+  world.updateMatrixWorld(true);
+  const list = which === 'all' ? items : (selected ? [selected] : []);
+  const grp = new THREE.Group(), S = new THREE.Matrix4().makeScale(mm, mm, mm);
+  for (const it of list){
+    if (!it.obj.visible) continue;
+    const M = S.clone().multiply(it.obj.matrixWorld);
+    if (it.kind === 'orbital'){
+      const base = cadGeometry(it.data.type, Math.max(settings.quality, 96));
+      if (SETS[it.data.type] || famOf(it.data.type) === 's' || base.groups.length < 2){ const g = base.clone(); g.clearGroups(); g.applyMatrix4(M); const m = new THREE.Mesh(g); m.name = 'orbital_' + it.data.type + '_' + it.id; grp.add(m); }
+      else splitGroups(base).forEach(([g, mi]) => { g.applyMatrix4(M); const m = new THREE.Mesh(g); m.name = 'orbital_' + it.data.type + '_' + it.id + (mi ? '_minus' : '_plus'); grp.add(m); });
+    } else if (it.kind === 'atom' && withNuclei){
+      const g = new THREE.SphereGeometry(it.data.radius, 32, 24); g.applyMatrix4(M); const m = new THREE.Mesh(g); m.name = 'nucleus_' + (it.data.label || it.id); grp.add(m);
+    }
+  }
+  grp.updateMatrixWorld(true); return grp;
+}
+function exportSTL(which, mm, nuclei){ const g = cadGroup(which, mm, nuclei); return g.children.length ? new STLExporter().parse(g, { binary:true }) : null; }
+function exportOBJ(which, mm, nuclei){ const g = cadGroup(which, mm, nuclei); return g.children.length ? '# Orbital editor export, units: mm\n' + new OBJExporter().parse(g) : null; }
+function libraryGroup(type, mm, res, splitPhases){
+  const base = cadGeometry(type, res || 110), grp = new THREE.Group();
+  if (splitPhases && !SETS[type] && famOf(type) !== 's' && base.groups.length > 1) splitGroups(base).forEach(([g, mi]) => { g.scale(mm,mm,mm); const m = new THREE.Mesh(g); m.name = 'orbital_' + type + (mi ? '_minus' : '_plus'); grp.add(m); });
+  else { const g = base.clone(); g.clearGroups(); g.scale(mm, mm, mm); const m = new THREE.Mesh(g); m.name = 'orbital_' + type; grp.add(m); }
+  grp.updateMatrixWorld(true); return grp;
+}
+
+/* ===== 8. Сохранение / загрузка сцены, ссылка и QR ===== */
+const r4 = x => Math.round(x*10000)/10000;
+function serialize(){
+  return { app:'orbital-editor', version:2,
+    settings:{ style:settings.style, tbN:TB_N.n, bg:settings.bg, bgColor:settings.bgColor, light:settings.light, env:settings.env, quality:settings.quality, fov:perspCam.fov, overlap:{...settings.overlap}, sigmaHoles:{...settings.sigmaHoles} },
+    camera:{ type: camera === orthoCam ? 'ortho' : 'persp', position: camera.position.toArray().map(r4), target: controls.target.toArray().map(r4), zoom: r4(orthoCam.zoom), orthoH: r4(orthoBaseH) },
+    items: items.map(it => { const o = it.obj, data = {...it.data}, defs = defaultsFor(it.kind, data.type);
+      for (const k in data) if (k !== 'type' && JSON.stringify(data[k]) === JSON.stringify(defs[k])) delete data[k];
+      return { kind: it.kind, data, position: o.position.toArray().map(r4), rotation: [o.rotation.x, o.rotation.y, o.rotation.z].map(a => r4(a/DEG)), scale: o.scale.toArray().map(r4) }; }),
+    sigmaHoleMap: holeMap };
+}
+function deserialize(s){
+  if (!s || !Array.isArray(s.items)) throw new Error('Неверный формат сцены');
+  clearAll();
+  const st = s.settings || {};
+  Object.assign(settings, { style: st.style === 'phys' ? 'phys' : 'tb', bg: st.bg || 'white', bgColor: st.bgColor || '#ffffff', light: st.light ?? 1, env: st.env ?? 0.9, quality: st.quality || 72 });
+  settings.overlap = Object.assign({ show:false, color:'#ffd400' }, st.overlap || {});
+  settings.sigmaHoles = Object.assign({ show:true, surface:true }, st.sigmaHoles || {});
+  STYLE = settings.style; TB_N.n = +st.tbN || 2;
+  if (st.fov){ perspCam.fov = st.fov; perspCam.updateProjectionMatrix(); }
+  for (const r of s.items) if (['orbital','atom','axes'].includes(r.kind)) addItem(r.kind, r.data || {}, r);
+  const c = s.camera;
+  if (c){ switchCamera(c.type === 'ortho'); if (c.orthoH) orthoBaseH = c.orthoH; orthoCam.zoom = c.zoom || 1; setAspect(view.clientWidth/view.clientHeight);
+    controls.target.fromArray(c.target || [0,0,0]); camera.position.fromArray(c.position || [6,6,4.5]); camera.updateProjectionMatrix(); camera.lookAt(controls.target); controls.update(); }
+  syncSceneUI(); applyBackground(); applyLights(); select(null);
+  if (settings.overlap.show) computeOverlap();
+  if (s.sigmaHoleMap){ try { renderHoleMap(validateHoleMap(s.sigmaHoleMap)); } catch (e){ console.warn(e); setHoleStatus('Карта σ-дырок в сцене повреждена: ' + e.message); } }
+}
+function syncSceneUI(){ $('bgMode').value = settings.bg; $('bgColor').value = settings.bgColor; $('lightInt').value = settings.light; $('envInt').value = settings.env;
+  $('ovShow').checked = settings.overlap.show; $('ovColor').value = settings.overlap.color; $('fov').value = perspCam.fov; $('quality').value = String(settings.quality); $('orbStyle').value = settings.style; $('tbN').value = String(TB_N.n);
+  if ($('shShow')) $('shShow').checked = settings.sigmaHoles.show; if ($('shSurf')) $('shSurf').checked = settings.sigmaHoles.surface; }
+const b64u = { enc: buf => { let s = ''; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); },
+  dec: str => { const s = atob(str.replace(/-/g,'+').replace(/_/g,'/')); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; } };
+async function compress(text){ const cs = new CompressionStream('deflate-raw'); const w = cs.writable.getWriter(); w.write(new TextEncoder().encode(text)); w.close(); return b64u.enc(await new Response(cs.readable).arrayBuffer()); }
+async function decompress(str){ const ds = new DecompressionStream('deflate-raw'); const w = ds.writable.getWriter(); w.write(b64u.dec(str)); w.close(); return await new Response(ds.readable).text(); }
+const pageBase = () => location.href.split('#')[0].split('?')[0];
+async function sceneLink(){ return pageBase() + '#s=' + await compress(JSON.stringify(serialize())); }
+async function makeQR(text){
+  const QR = (await import('https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm')).default;
+  return await QR.toDataURL(text, { errorCorrectionLevel: text.length > 1200 ? 'L' : 'M', margin: 2, width: 720 });
+}
+async function showQR(text, title){
+  const box = $('modalBox'); $('modal').style.display = 'flex';
+  box.innerHTML = `<h3 style="margin-top:0">${title}</h3><textarea rows="4" readonly>${escapeHtml(text)}</textarea><div id="qrWrap" class="hint">Создаю QR-код…</div>
+    <div class="row"><button id="mCopy">Копировать ссылку</button><button id="mQRpng">Скачать QR (PNG)</button><button id="mClose">Закрыть</button></div>
+    <div class="sep"></div><div class="hint">Для большой сцены: выложите scene.json на GitHub (или любой сайт) и вставьте прямую ссылку на файл — QR будет коротким:</div>
+    <div class="row"><input type="text" id="mUrl" placeholder="https://raw.githubusercontent.com/.../scene.json" style="max-width:100%;flex:1"><button id="mUrlBtn">QR</button></div>`;
+  $('mClose').onclick = () => $('modal').style.display = 'none';
+  $('mCopy').onclick = () => navigator.clipboard?.writeText(text).then(() => status('Ссылка скопирована'));
+  $('mUrlBtn').onclick = () => { const u = $('mUrl').value.trim(); if (u) showQR(pageBase() + '?scene=' + encodeURIComponent(u), 'Ссылка на сцену из файла'); };
+  let dataUrl = null;
+  try {
+    if (text.length > 2900) throw new Error('Ссылка слишком длинная для QR-кода (' + text.length + ' символов). Используйте вариант с файлом JSON ниже.');
+    dataUrl = await makeQR(text);
+    $('qrWrap').innerHTML = `<img src="${dataUrl}" width="300">` + (location.protocol === 'file:' ? '<div class="hint">⚠ Редактор открыт как локальный файл — QR заработает, когда он будет выложен на GitHub Pages или сайт.</div>' : '');
+  } catch (e){ $('qrWrap').textContent = e.message; }
+  $('mQRpng').onclick = () => { if (dataUrl) fetch(dataUrl).then(r => r.blob()).then(b => download(b, 'scene-qr.png')); };
+}
+async function loadFromURL(){
+  const h = location.hash, q = new URLSearchParams(location.search);
+  try {
+    if (h.startsWith('#s=')){ deserialize(JSON.parse(await decompress(h.slice(3)))); status('Сцена загружена из ссылки'); return true; }
+    if (q.get('scene')){ const r = await fetch(q.get('scene')); if (!r.ok) throw new Error('HTTP ' + r.status); deserialize(await r.json()); status('Сцена загружена из файла по ссылке'); return true; }
+  } catch (e){ console.warn(e); status('Не удалось загрузить сцену из ссылки: ' + e.message); }
+  return false;
+}
+
+/* ===== 9. Интерфейс ===== */
+fillTypeSelect($('addType')); $('addType').value = 'pz';
+$('btnAddOrb').onclick = () => withBusy('Строю орбиталь…', () => { const it = addItem('orbital', { type: $('addType').value }, { position: controls.target.toArray() }); applyLights(); select(it); if (settings.overlap.show) scheduleOverlap(); });
+$('btnAddAtom').onclick = () => { const it = addItem('atom', {}, { position: controls.target.toArray() }); select(it); };
+$('btnAddAxes').onclick = () => { const it = addItem('axes', {}, {}); select(it); };
+$('btnDel').onclick = () => selected && removeItem(selected);
+$('btnClear').onclick = () => { if (confirm('Удалить все объекты?')) clearAll(); };
+$('btnDup').onclick = () => { if (!selected) return; const s = selected, o = s.obj;
+  const it = addItem(s.kind, JSON.parse(JSON.stringify(s.data)), { position: o.position.clone().add(new THREE.Vector3(0.3,0.3,0)).toArray(), rotation:[o.rotation.x/DEG,o.rotation.y/DEG,o.rotation.z/DEG], scale:o.scale.toArray() }); applyLights(); select(it); };
+Object.keys(PRESETS).forEach(n => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => withBusy('Строю сцену…', () => loadPreset(n)); $('presets').appendChild(b); });
+Object.keys(HOLE_PRESETS).forEach(n => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => withBusy('Строю σ-дырки…', () => loadHolePreset(n)); $('holePresets').appendChild(b); });
+$('shShow').onchange = () => { settings.sigmaHoles.show = $('shShow').checked; renderHoleMap(holeMap); };
+$('shSurf').onchange = () => { settings.sigmaHoles.surface = $('shSurf').checked; renderHoleMap(holeMap); };
+$('btnHoleLoad').onclick = () => $('holeFile').click();
+$('holeFile').onchange = async () => { const f = $('holeFile').files[0]; if (!f) return;
+  try { const map = validateHoleMap(JSON.parse(await f.text())); renderHoleMap(map); status('Карта σ-дырок: ' + f.name); }
+  catch (e){ alert('Ошибка карты σ-дырок: ' + e.message); }
+  $('holeFile').value = ''; };
+$('btnHoleClear').onclick = () => { holeMap = null; clearHoleMeshes(); setHoleStatus('Карт не загружено. Демо-сцены ниже строят учебные дырки без CIF/PDB.'); };
+$('ovShow').onchange = () => { settings.overlap.show = $('ovShow').checked; settings.overlap.show ? withBusy('Считаю перекрывание…', computeOverlap) : clearOverlap(); };
+$('ovUpdate').onclick = () => { settings.overlap.show = true; $('ovShow').checked = true; withBusy('Считаю перекрывание…', computeOverlap); };
+$('ovColor').oninput = () => { settings.overlap.color = $('ovColor').value; if (overlapMesh){ overlapMesh.material.color.set(settings.overlap.color); overlapMesh.material.emissive.set(settings.overlap.color); } };
+$('bgMode').onchange = () => { settings.bg = $('bgMode').value; applyBackground(); };
+$('bgColor').oninput = () => { settings.bgColor = $('bgColor').value; settings.bg = 'custom'; $('bgMode').value = 'custom'; applyBackground(); };
+$('lightInt').oninput = () => { settings.light = +$('lightInt').value; applyLights(); };
+$('envInt').oninput = () => { settings.env = +$('envInt').value; applyLights(); };
+$('quality').onchange = () => withBusy('Перестраиваю сетки…', () => { settings.quality = +$('quality').value; items.forEach(it => it.kind === 'orbital' && buildObject(it)); applyLights(); });
+$('orbStyle').onchange = () => withBusy('Перестраиваю орбитали…', () => setStyle($('orbStyle').value));
+$('tbN').onchange = () => withBusy('Перестраиваю орбитали…', () => { TB_N.n = +$('tbN').value; setStyle(settings.style); });
+function setStyle(st){ settings.style = STYLE = st; items.forEach(it => it.kind === 'orbital' && buildObject(it)); applyLights(); if (settings.overlap.show) computeOverlap(); }
+$('fov').oninput = () => { perspCam.fov = +$('fov').value; perspCam.updateProjectionMatrix(); };
+$('showGizmo').onchange = () => select(selected);
+function setMode(m){ tcontrols.setMode(m); document.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x.dataset.mode === m)); }
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+$('btnSpace').onclick = () => { const toLocal = tcontrols.space === 'world'; tcontrols.setSpace(toLocal ? 'local' : 'world'); $('btnSpace').textContent = toLocal ? 'лок.' : 'мир'; };
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => setView(b.dataset.view));
+$('btnFit').onclick = fitView;
+$('btnProj').onclick = () => switchCamera(camera !== orthoCam);
+$('expMode').onchange = () => { const e = $('expMode').value === 'exact'; $('expExactRow').style.display = e ? '' : 'none'; $('expMultRow').style.display = e ? 'none' : ''; };
+$('expMult').onchange = resize;
+$('btnPNG').onclick = () => withBusy('Рендер PNG…', async () => { const [w, h] = exportSize(); const c = await renderPNG(w, h, $('expTransp').checked); download(await canvasToBlob(c), `orbitals_${c.width}x${c.height}.png`); status(`PNG сохранён: ${c.width}×${c.height}`); });
+$('btnSTL').onclick = () => withBusy('Экспорт STL…', () => { const r = exportSTL($('cadWhat').value, +$('cadMM').value || 10, $('cadNuclei').checked); if (!r) return alert('Нечего экспортировать (выберите объект)'); download(new Blob([r], { type:'model/stl' }), 'orbitals.stl'); });
+$('btnOBJ').onclick = () => withBusy('Экспорт OBJ…', () => { const r = exportOBJ($('cadWhat').value, +$('cadMM').value || 10, $('cadNuclei').checked); if (!r) return alert('Нечего экспортировать (выберите объект)'); download(new Blob([r], { type:'text/plain' }), 'orbitals.obj'); });
+$('btnSave').onclick = () => download(new Blob([JSON.stringify(serialize(), null, 1)], { type:'application/json' }), 'scene.json');
+$('btnLoad').onclick = () => $('fileIn').click();
+$('fileIn').onchange = async () => { const f = $('fileIn').files[0]; if (!f) return; try { deserialize(JSON.parse(await f.text())); status('Сцена открыта: ' + f.name); } catch (e){ alert('Ошибка: ' + e.message); } $('fileIn').value = ''; };
+$('btnLink').onclick = async () => showQR(await sceneLink(), 'Ссылка на сцену');
+$('modal').onclick = e => { if (e.target === $('modal')) $('modal').style.display = 'none'; };
+window.addEventListener('keydown', e => { if (['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) return;
+  if (e.key === 'w') setMode('translate'); else if (e.key === 'e') setMode('rotate'); else if (e.key === 'r') setMode('scale');
+  else if (e.key === 'Delete' && selected) removeItem(selected); else if (e.key === 'Escape') select(null); });
+const ray = new THREE.Raycaster(); let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX-down[0], e.clientY-down[1]) > 4 || tcontrols.dragging || tcontrols.axis) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1), camera);
+  const hits = ray.intersectObjects(world.children, true).filter(h => { let o = h.object; while (o){ if (!o.visible) return false; o = o.parent; } return true; });
+  if (!hits.length){ select(null); return; }
+  let o = hits[0].object; while (o && o.userData.itemId === undefined) o = o.parent;
+  if (o) select(items.find(it => it.id === o.userData.itemId));
+});
+function loop(){ requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); }
+
+// API для автоматизации (тесты, генерация библиотеки для САПР)
+window.orbitalEditor = { THREE, items: () => items, loadPreset, loadHolePreset, renderHoleMap, validateHoleMap, renderPNG, serialize, deserialize, setView, fitView, switchCamera, computeOverlap, settings, applyBackground,
+  addItem, select, setStyle, exportSTL, exportOBJ, canvasToBlob, sceneLink, makeQR, presets: Object.keys(PRESETS), holePresets: Object.keys(HOLE_PRESETS), holeKinds: Object.keys(HOLE_KIND),
+  types: [...Object.keys(ORB), ...Object.keys(SETS)], getHoleMap: () => holeMap,
+  libSTL: (type, mm, res) => new STLExporter().parse(libraryGroup(type, mm, res), { binary:true }),
+  libOBJ: (type, mm, res) => '# Orbital ' + type + ', units: mm\n' + new OBJExporter().parse(libraryGroup(type, mm, res, true)),
+  libMesh: (type, mm, res) => { const g = libraryGroup(type, mm, res).children[0].geometry; return { pos: Array.from(g.attributes.position.array), idx: Array.from(g.index.array) }; },
+  ready: false };
+
+(async function init(){
+  resize(); applyBackground(); buildProps();
+  if (!(await loadFromURL())) loadPreset('H₂O: sp³');
+  loop(); window.orbitalEditor.ready = true;
+})();
+</script>
+</body>
+</html>

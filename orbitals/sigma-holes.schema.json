@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cyril-ver-mar.github.io/pdb-viewer/orbitals/sigma-holes.schema.json",
+  "title": "PDB Viewer σ-hole map",
+  "description": "Карта положения σ-дырок на поверхности атомов для галогенных, халькогенных, пниктогеновых и тетрельных взаимодействий. Общий формат орбитального редактора и основного PDB Viewer.",
+  "type": "object",
+  "required": ["app", "version", "holes"],
+  "properties": {
+    "app": {
+      "const": "pdb-viewer-sigma-holes"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "structure": {
+      "type": "object",
+      "description": "Ссылка на рентгенструктуру (CIF/PDB/MAE). Заполняется после передачи файлов.",
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": ["file", "rcsb", "cod", "ccdc", "demo"]
+        },
+        "format": {
+          "type": "string",
+          "enum": ["cif", "pdb", "mae", "sdf", "xyz"]
+        },
+        "file": { "type": "string" },
+        "id": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    },
+    "holes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "axis"],
+        "properties": {
+          "id": { "type": "string" },
+          "kind": {
+            "type": "string",
+            "enum": ["halogen", "chalcogen", "pnictogen", "tetrel"]
+          },
+          "label": { "type": "string" },
+          "atom": {
+            "type": "object",
+            "description": "Атом-донор σ-дырки (галоген / халькоген / пниктоген / тетрел).",
+            "properties": {
+              "serial": { "type": "integer" },
+              "index": { "type": "integer" },
+              "elem": { "type": "string" },
+              "xyz": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": { "type": "number" }
+              }
+            }
+          },
+          "donorBond": {
+            "type": "object",
+            "description": "Сосед по ковалентной связи R–X; ось дырки обычно вдоль R→X.",
+            "properties": {
+              "serial": { "type": "integer" },
+              "index": { "type": "integer" },
+              "elem": { "type": "string" },
+              "xyz": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": { "type": "number" }
+              }
+            }
+          },
+          "axis": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": { "type": "number" },
+            "description": "Единичный (или любой ненулевой) вектор направления дырки в координатах структуры."
+          },
+          "position": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": { "type": "number" },
+            "description": "Точка маркера дырки (обычно на поверхности атома вдоль axis)."
+          },
+          "center": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": { "type": "number" },
+            "description": "Центр поверхности, если atom.xyz не задан."
+          },
+          "surfaceRadius": {
+            "type": "number",
+            "description": "Радиус учебной / vdW / ESP-поверхности атома (Å или единицы сцены)."
+          },
+          "VsMax": {
+            "type": "number",
+            "description": "Максимум молекулярного электростатического потенциала на поверхности (a.u.), если известен."
+          }
+        }
+      }
+    },
+    "surface": {
+      "type": "object",
+      "description": "Опциональная полная ESP/Vs карта (cube/dx) — этап после появления рентгенструктур.",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["sites", "esp-map", "vdw-tint"]
+        },
+        "file": { "type": "string" },
+        "colormap": { "type": "string" }
+      }
+    }
+  }
+}
