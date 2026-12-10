@@ -14,21 +14,25 @@
   }
 
   function lobeToCustom(viewer, lobe) {
-    let vertexArr, faceArr;
+    // 3Dmol.addCustom: вершины — {x,y,z}, грани — плоский массив индексов (как в assets/machines/real.js).
+    let vertexArr = [], faceArr = [];
     if (lobe.pos && lobe.idx) {
-      vertexArr = [];
       for (let i = 0; i < lobe.pos.length; i += 3) {
-        vertexArr.push([lobe.pos[i], lobe.pos[i + 1], lobe.pos[i + 2]]);
+        vertexArr.push({ x: lobe.pos[i], y: lobe.pos[i + 1], z: lobe.pos[i + 2] });
       }
-      faceArr = [];
-      for (let i = 0; i < lobe.idx.length; i += 3) {
-        faceArr.push([lobe.idx[i], lobe.idx[i + 1], lobe.idx[i + 2]]);
-      }
+      faceArr = lobe.idx.slice();
     } else if (lobe.vertices && lobe.faces) {
-      vertexArr = lobe.vertices;
-      faceArr = lobe.faces;
+      for (let i = 0; i < lobe.vertices.length; i++) {
+        const v = lobe.vertices[i];
+        vertexArr.push(Array.isArray(v) ? { x: v[0], y: v[1], z: v[2] } : v);
+      }
+      for (let i = 0; i < lobe.faces.length; i++) {
+        const f = lobe.faces[i];
+        if (Array.isArray(f)) faceArr.push(f[0], f[1], f[2]);
+        else faceArr.push(f);
+      }
     } else return null;
-    if (vertexArr.length < 3 || !faceArr.length) return null;
+    if (vertexArr.length < 3 || faceArr.length < 3) return null;
     const sh = viewer.addCustom({
       vertexArr: vertexArr,
       faceArr: faceArr,
