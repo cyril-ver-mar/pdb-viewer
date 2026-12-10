@@ -118,7 +118,18 @@
      "id": "1m12",
      "title": "Рис. 1.12",
      "caption": "Донорно-акцепторные свойства воды и причина их происхождения",
-     "items": []
+     "items": [
+      {
+       "t": "H₂O: неподелённые пары",
+       "s": "pdb:structures/_book/files/ch1/1m12/1-12-1.pdb",
+       "p": {
+        "style": "ballstick",
+        "color": "element",
+        "h": "1",
+        "orb": "structures/_book/files/ch1/1m12/1-12-1.orb.json"
+       }
+      }
+     ]
     },
     {
      "id": "1m13",
