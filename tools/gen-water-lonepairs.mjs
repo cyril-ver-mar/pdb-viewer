@@ -1,31 +1,45 @@
 #!/usr/bin/env node
-/** Учебные каплевидные sp³-доли (неподелённые пары воды) → JSON для 3Dmol addCustom. */
+/**
+ * Неподелённые sp³-пары воды для рис. 1.12 → JSON для 3Dmol.addCustom.
+ *
+ * Геометрия: плоскость H–O–H = xz (y = 0), водороды в полупространстве z > 0,
+ * две LP направлены в полупространство z < 0 (над/под плоскостью по ±y).
+ * У каждой гибридной орбитали оба лепестка: крупный («+») и малый («−»).
+ */
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = path.join(__dirname, '../structures/_book/files/ch1/1m12');
-const RES = 40;
-const SCALE = 1.55; // Å: размер доли
-const SQ3 = Math.sqrt(3);
-const T = 1 / SQ3;
-const DIRS = [
-  [T, T, T],
-  [T, -T, -T],
-  [-T, T, -T],
-  [-T, -T, T]
-];
-const BOND = [0, 1];
-const LONE = [2, 3];
+const RES = 52;
+const SCALE = 1.7; // Å
 const ROH = 0.957;
+const SQ3 = Math.sqrt(3);
+const PHI = Math.acos(-1 / 3); // 109.471°
+const HALF = PHI / 2;
+const SH = Math.sin(HALF), CH = Math.cos(HALF);
+
+// Связи в плоскости xz (y=0); LP в плоскости yz, противоположно H.
+const BOND_DIRS = [
+  [SH, 0, CH],
+  [-SH, 0, CH]
+];
+const LONE_DIRS = [
+  [0, SH, -CH],
+  [0, -SH, -CH]
+];
+
+const COL_POS = '#2fbf71';
+const COL_NEG = '#3d7fe0';
 
 function hybA(sFrac) {
   const a = Math.sqrt(sFrac), b = Math.sqrt(1 - sFrac), n = a + b * SQ3;
   return (x, y, z) => (a + b * SQ3 * x) / n;
 }
 const Afn = hybA(1 / 4);
-const nPow = 3; // как TB_N.n+1 для гибридов в редакторе
+// чуть уже капля → меньше «вылезает» в плоскость HOH
+const nPow = 3.4;
 
 function field(x, y, z) {
   const r = Math.sqrt(x * x + y * y + z * z);
@@ -44,28 +58,34 @@ function fibDirs(n) {
 }
 
 function orbitalBounds() {
-  const dirs = fibDirs(900);
-  let rmax = 0;
-  const RM = 40, steps = 320;
-  let max = 0;
+  const dirs = fibDirs(1200);
+  const RM = 48, steps = 400;
+  let maxP = 0, maxN = 0, rmaxP = 0, rmaxN = 0;
   for (const u of dirs) {
     for (let s = 1; s <= steps; s++) {
       const r = RM * s / steps;
-      const v = Math.abs(field(u[0] * r, u[1] * r, u[2] * r));
-      if (v > max) max = v;
+      const v = field(u[0] * r, u[1] * r, u[2] * r);
+      if (v > maxP) maxP = v;
+      if (-v > maxN) maxN = -v;
     }
   }
-  const iso = 0.22 * max;
+  // iso по каждой фазе отдельно: иначе малый лепесток гибрида никогда не пересекает порог крупного
+  const isoP = 0.16 * maxP;
+  const isoN = 0.20 * Math.max(maxN, 1e-9);
   for (const u of dirs) {
     for (let s = steps; s >= 1; s--) {
       const r = RM * s / steps;
-      if (Math.abs(field(u[0] * r, u[1] * r, u[2] * r)) > iso) {
-        if (r > rmax) rmax = r;
-        break;
-      }
+      const v = field(u[0] * r, u[1] * r, u[2] * r);
+      if (v > isoP) { if (r > rmaxP) rmaxP = r; break; }
+    }
+    for (let s = steps; s >= 1; s--) {
+      const r = RM * s / steps;
+      const v = field(u[0] * r, u[1] * r, u[2] * r);
+      if (-v > isoN) { if (r > rmaxN) rmaxN = r; break; }
     }
   }
-  return { iso, rmax, norm: 1 / rmax };
+  const rmax = Math.max(rmaxP, rmaxN) * 1.12;
+  return { isoP, isoN, rmax, norm: 1 / Math.max(rmaxP, 1e-9), maxP, maxN, rmaxP, rmaxN };
 }
 
 const CO = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]];
@@ -99,7 +119,7 @@ function marchTets(F, iso, sign) {
   function vert(a, b) {
     const key = a < b ? a * NNN + b : b * NNN + a;
     let id = map.get(key); if (id !== undefined) return id;
-    const va = sign * vals[a], vb = sign * vals[b], t = (iso - va) / (vb - va);
+    const va = sign * vals[a], vb = sign * vals[b], t = (iso - va) / (vb - va || 1e-12);
     gp(a, A); gp(b, B);
     pos.push(A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1]), A[2] + t * (B[2] - A[2]));
     id = pos.length / 3 - 1; map.set(key, id); return id;
@@ -145,7 +165,6 @@ function marchTets(F, iso, sign) {
 }
 
 function quatFromTo(ax, ay, az, bx, by, bz) {
-  // quaternion rotating unit A → unit B
   let la = Math.hypot(ax, ay, az) || 1, lb = Math.hypot(bx, by, bz) || 1;
   ax /= la; ay /= la; az /= la; bx /= lb; by /= lb; bz /= lb;
   const dx = ay * bz - az * by, dy = az * bx - ax * bz, dz = ax * by - ay * bx;
@@ -172,10 +191,11 @@ function applyQuat(q, x, y, z) {
   ];
 }
 
-function lobeMesh(dir, info) {
-  const F = sampleField(field, [0, 0, 0], info.rmax * 1.06, RES);
-  // только «+»-доля (капля неподелённой пары)
-  const part = marchTets(F, info.iso, 1);
+function phaseMesh(dir, info, sign, color, opacity) {
+  const iso = sign > 0 ? info.isoP : info.isoN;
+  // запас по объёму выборки, чтобы не срезать кончик
+  const F = sampleField(field, [0, 0, 0], info.rmax * 1.28, RES);
+  const part = marchTets(F, iso, sign);
   const q = quatFromTo(1, 0, 0, dir[0], dir[1], dir[2]);
   const pos = [];
   for (let i = 0; i < part.positions.length; i += 3) {
@@ -187,8 +207,9 @@ function lobeMesh(dir, info) {
   }
   return {
     dir: dir.map(v => +v.toFixed(6)),
-    color: '#2fbf71',
-    opacity: 0.62,
+    phase: sign > 0 ? '+' : '-',
+    color,
+    opacity,
     pos,
     idx: Array.from(part.index)
   };
@@ -210,20 +231,34 @@ function writePdb(atoms) {
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const info = orbitalBounds();
-const lobes = LONE.map(i => lobeMesh(DIRS[i], info));
+const lobes = [];
+for (const dir of LONE_DIRS) {
+  lobes.push(phaseMesh(dir, info, +1, COL_POS, 0.58));
+  lobes.push(phaseMesh(dir, info, -1, COL_NEG, 0.55));
+}
 const orb = {
   app: 'pdb-viewer-orbitals',
-  version: 1,
-  note: 'Две неподелённые sp³-пары кислорода H₂O для рис. 1.12',
+  version: 2,
+  note: 'Две неподелённые sp³-пары O в H₂O: оба лепестка; HOH в плоскости xz, LP в z<0',
+  geometry: {
+    plane: 'xz',
+    hohAngleDeg: +(PHI * 180 / Math.PI).toFixed(3),
+    bondDirs: BOND_DIRS,
+    loneDirs: LONE_DIRS
+  },
   lobes
 };
 fs.writeFileSync(path.join(OUT_DIR, '1-12-1.orb.json'), JSON.stringify(orb));
 const atoms = [
   { name: 'O', elem: 'O', x: 0, y: 0, z: 0 },
-  ...BOND.map(i => {
-    const d = DIRS[i];
-    return { name: 'H' + (i + 1), elem: 'H', x: d[0] * ROH, y: d[1] * ROH, z: d[2] * ROH };
-  })
+  { name: 'H1', elem: 'H', x: BOND_DIRS[0][0] * ROH, y: BOND_DIRS[0][1] * ROH, z: BOND_DIRS[0][2] * ROH },
+  { name: 'H2', elem: 'H', x: BOND_DIRS[1][0] * ROH, y: BOND_DIRS[1][1] * ROH, z: BOND_DIRS[1][2] * ROH }
 ];
 fs.writeFileSync(path.join(OUT_DIR, '1-12-1.pdb'), writePdb(atoms));
-console.log('wrote', OUT_DIR, 'lobes', lobes.map(l => ({ v: l.pos.length / 3, f: l.idx.length / 3, dir: l.dir })));
+const hoh = Math.acos(
+  BOND_DIRS[0][0] * BOND_DIRS[1][0] + BOND_DIRS[0][1] * BOND_DIRS[1][1] + BOND_DIRS[0][2] * BOND_DIRS[1][2]
+) * 180 / Math.PI;
+console.log('wrote', OUT_DIR, 'HOH°', hoh.toFixed(2), 'lobes', lobes.map(l => ({
+  phase: l.phase, v: l.pos.length / 3, f: l.idx.length / 3, dir: l.dir
+})));
+console.log('size', fs.statSync(path.join(OUT_DIR, '1-12-1.orb.json')).size);
